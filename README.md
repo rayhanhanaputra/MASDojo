@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <img src="https://img.shields.io/badge/Black%20Hat-Arsenal%20Europe%202026-black.svg" alt="Black Hat Arsenal Europe 2026">
   <img src="https://github.com/rayhanhanaputra/MASDojo/actions/workflows/ci.yml/badge.svg" alt="CI">
   <img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License">
   <img src="https://img.shields.io/badge/OWASP-MASVS%20%2F%20MASTG-green.svg" alt="MASVS / MASTG">
@@ -10,16 +11,17 @@
 
 # MASDojo, Mobile App Security Dojo
 
-MASDojo is a self-hostable platform for learning Android application penetration
-testing. It turns the OWASP MASVS and MASTG body of knowledge into a set of
-hands-on challenges, and every challenge is checked by an automated grader that
-confirms you actually applied the technique instead of guessing a flag.
+> Presented at **Black Hat Arsenal, Europe 2026**.
 
-The idea is simple. Each task gives you a deliberately vulnerable target app, a
-clear objective, and a grader. You do the work (recover a secret, write a Frida
-script, capture a request), then you submit your result. The grader runs your
-submission and returns a pass or a fail together with the individual checks it
-performed, so you always see exactly what held up and what did not.
+## About
+
+MASDojo is a free, self-hosted lab for learning Android app pentesting.
+
+- **Hands-on:** 30 challenges built on OWASP MASVS and MASTG, from reading an APK
+  to bypassing root detection and SSL pinning.
+- **Auto-graded:** you submit your work, a grader checks it (on a real Android
+  emulator when needed) and shows you exactly which checks passed.
+- **Runs on a laptop:** one command (`make solo`), no cloud and no login.
 
 <p align="center">
   <img src="docs/assets/demo.gif" alt="MASDojo demo: pick a task, submit a solution, and watch a real emulator grade it live" width="100%">

@@ -225,8 +225,8 @@ def stream_grading_events(
     Replays already-emitted steps, then follows Redis pub/sub until the verdict;
     if the submission already finished it emits a synthetic done and closes.
     """
-    payload = decode_access_token(token)
-    if not payload or payload.get("scope") != "stream" or payload.get("sid") != submission_id:
+    payload = decode_access_token(token, scope="stream")
+    if not payload or payload.get("sid") != submission_id:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid stream token")
     try:
         user_id = int(payload["sub"])

@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+# Generous for a Frida script, small enough that one request can't park
+# megabytes in Postgres + the Redis job queue (patched APKs use /apk instead).
+MAX_PAYLOAD_BYTES = 256 * 1024
 
 
 class SubmitRequest(BaseModel):
@@ -16,6 +21,13 @@ class SubmitRequest(BaseModel):
     """
 
     payload: dict = Field(default_factory=dict)
+
+    @field_validator("payload")
+    @classmethod
+    def _bounded(cls, v: dict) -> dict:
+        if len(json.dumps(v, ensure_ascii=False).encode()) > MAX_PAYLOAD_BYTES:
+            raise ValueError(f"payload exceeds {MAX_PAYLOAD_BYTES // 1024} KB")
+        return v
 
 
 class CheckResult(BaseModel):

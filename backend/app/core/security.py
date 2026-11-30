@@ -57,9 +57,16 @@ def create_stream_token(user_id: int, submission_id: int, ttl_sec: int = 300) ->
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
-def decode_access_token(token: str) -> dict[str, Any] | None:
-    """Return the token payload, or None if invalid/expired."""
+def decode_access_token(token: str, scope: str | None = None) -> dict[str, Any] | None:
+    """Return the token payload, or None if invalid/expired/wrong scope.
+
+    With no `scope`, only a full access token (no `scope` claim) is accepted, so
+    a narrow, URL-borne stream token can never be replayed as an API bearer
+    token. Pass `scope="stream"` to accept only that scoped token."""
     try:
-        return jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+        payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
     except JWTError:
         return None
+    if payload.get("scope") != scope:
+        return None
+    return payload

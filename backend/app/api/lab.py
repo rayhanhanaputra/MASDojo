@@ -27,6 +27,7 @@ from app.api.deps import get_current_user, get_or_create_solo_user
 from app.core.config import settings
 from app.core.security import decode_access_token
 from app.db.session import get_db
+from app.models.task import Task
 from app.models.user import User
 from app.schemas.lab import LabSessionCreate, LabSessionView
 from app.services import device_pool, docker_lab, instance_config, lab_session
@@ -61,6 +62,8 @@ def start_session(
     user: User = Depends(get_current_user),
 ) -> LabSessionView:
     _ensure_enabled(db)
+    if db.get(Task, body.task_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Task not found")
     return _view(lab_session.create(db, user, body.task_id), db)
 
 

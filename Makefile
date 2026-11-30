@@ -10,7 +10,7 @@ help: ## Show this help
 env: ## Create .env with fresh secrets if missing
 	@test -f .env || (cp .env.example .env && \
 		sed -i.bak "s|^JWT_SECRET=.*|JWT_SECRET=$$(openssl rand -hex 32)|" .env && \
-		sed -i.bak "s|^MASTER_KEY=.*|MASTER_KEY=$$(python3 -c 'from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())')|" .env && \
+		sed -i.bak "s|^MASTER_KEY=.*|MASTER_KEY=$$(openssl rand -base64 32 | tr '+/' '-_')|" .env && \
 		sed -i.bak "s|^INSTALL_SALT=.*|INSTALL_SALT=$$(openssl rand -hex 16)|" .env && \
 		rm -f .env.bak && echo "wrote .env")
 

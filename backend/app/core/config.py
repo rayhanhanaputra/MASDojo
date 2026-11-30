@@ -147,9 +147,16 @@ class Settings(BaseSettings):
     def insecure_defaults(self) -> list[str]:
         """Return the names of any security secret still set to its placeholder."""
         bad: list[str] = []
-        if self.jwt_secret == "change-me-to-a-long-random-hex-string":
+        # An empty/short secret is as bad as the placeholder: the Fernet key would
+        # derive from a guessable string (e.g. sha256("")), and a short JWT secret
+        # is brute-forceable. `make env` used to write an empty MASTER_KEY when the
+        # host python lacked `cryptography`, so reject that explicitly.
+        if (
+            self.jwt_secret == "change-me-to-a-long-random-hex-string"
+            or len(self.jwt_secret.strip()) < 16
+        ):
             bad.append("JWT_SECRET")
-        if self.master_key == "change-me-fernet-key":
+        if self.master_key == "change-me-fernet-key" or len(self.master_key.strip()) < 16:
             bad.append("MASTER_KEY")
         return bad
 

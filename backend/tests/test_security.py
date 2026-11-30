@@ -40,7 +40,17 @@ def test_assert_secure_allows_with_optin_and_real_secrets():
         master_key="change-me-fernet-key",
         allow_insecure_defaults=True,
     ).assert_secure()  # opt-in -> no raise
-    Settings(jwt_secret="a" * 64, master_key="real-key").assert_secure()  # real -> no raise
+    Settings(jwt_secret="a" * 64, master_key="r" * 44).assert_secure()  # real -> no raise
+
+
+@pytest.mark.parametrize("weak", ["", "   ", "short"])
+def test_assert_secure_rejects_empty_or_short_secrets(weak):
+    # `make env` once wrote MASTER_KEY= (empty) when host python lacked
+    # `cryptography`; that derived the Fernet key from sha256("") — public.
+    s = Settings(jwt_secret=weak, master_key=weak, allow_insecure_defaults=False)
+    assert set(s.insecure_defaults()) == {"JWT_SECRET", "MASTER_KEY"}
+    with pytest.raises(RuntimeError):
+        s.assert_secure()
 
 
 # ── shared fakes ──────────────────────────────────────────────────────────────
