@@ -241,7 +241,6 @@ export function PageHeader({
   title,
   subtitle,
   aside,
-  eyebrow,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
@@ -251,8 +250,7 @@ export function PageHeader({
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        {eyebrow && <div className="eyebrow mb-2">{eyebrow}</div>}
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-50 sm:text-[1.75rem]">
+        <h1 className="text-xl font-semibold text-zinc-50">
           {title}
         </h1>
         {subtitle && <p className="mt-1.5 max-w-2xl text-sm text-zinc-400">{subtitle}</p>}
@@ -420,4 +418,22 @@ export function GraderPipeline({
       })}
     </ol>
   );
+}
+
+const DOMAIN_NAMES: Record<string, string> = {
+  foundations: "Foundations",
+  "static-re": "Static analysis",
+  storage: "Storage",
+  crypto: "Crypto",
+  network: "Network",
+  "api-dynamic": "API",
+  platform: "Platform",
+  "rasp-bypass": "Resilience",
+  privacy: "Privacy",
+  capstone: "Capstone",
+};
+
+/** Human name for a task domain slug. */
+export function domainName(slug: string): string {
+  return DOMAIN_NAMES[slug] ?? slug.replace(/-/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 }

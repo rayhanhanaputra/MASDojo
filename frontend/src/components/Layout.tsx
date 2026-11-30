@@ -30,28 +30,21 @@ export function Layout() {
 
   return (
     <div className="flex min-h-full flex-col">
-      <header className="sticky top-0 z-20 border-b border-ink-500/60 bg-ink-900/80 backdrop-blur-md">
-        {/* phosphor hairline on the very top edge */}
-        <div aria-hidden className="h-px w-full bg-gradient-to-r from-transparent via-phosphor/60 to-transparent" />
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-2.5">
-          <Link to="/" className="flex items-center gap-3 rounded-md" aria-label="MASDojo home">
-            <Wordmark />
-            <span className="hidden items-center gap-2 border-l border-ink-400 pl-3 font-mono text-2xs uppercase text-zinc-500 sm:inline-flex">
-              MASVS / MASTG dojo
-            </span>
+      <header className="sticky top-0 z-20 border-b border-ink-500/60 bg-ink-900">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-2.5">
+          <Link to="/" className="rounded-md" aria-label="MASDojo home">
+            <Wordmark size="sm" />
           </Link>
 
-          <nav className="flex items-center gap-0.5" aria-label="primary">
+          <nav className="flex items-center gap-1" aria-label="primary">
             {navItems.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `relative rounded-md px-3 py-1.5 text-sm transition-colors ${
-                    isActive
-                      ? "text-phosphor after:absolute after:inset-x-3 after:-bottom-[11px] after:h-0.5 after:rounded-full after:bg-phosphor"
-                      : "text-zinc-400 hover:bg-ink-700/70 hover:text-zinc-100"
+                  `rounded-md px-3 py-1 text-sm transition-colors ${
+                    isActive ? "bg-ink-700 text-zinc-50" : "text-zinc-500 hover:text-zinc-200"
                   }`
                 }
               >
@@ -60,35 +53,23 @@ export function Layout() {
             ))}
             {!soloMode && (
               <button
-                className="ml-2 inline-flex items-center gap-2 rounded-md border border-transparent px-3 py-1.5 font-mono text-xs text-zinc-400 transition-colors hover:border-signal-red/40 hover:text-signal-red"
+                className="ml-2 rounded-md px-3 py-1 text-sm text-zinc-500 transition-colors hover:text-signal-red"
                 onClick={() => {
                   logout();
                   navigate("/login");
                 }}
-                title="Sign out"
+                title={user?.display_name ? `Signed in as ${user.display_name}` : "Sign out"}
               >
-                <span className="hidden max-w-[10rem] truncate sm:inline">{user?.display_name}</span>
-                <span aria-hidden className="text-zinc-600">·</span>
-                logout
+                Sign out
               </button>
             )}
           </nav>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-8 animate-rise">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-8">
         <Outlet />
       </main>
-
-      <footer className="border-t border-ink-500/40">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-5 py-4 font-mono text-2xs uppercase text-zinc-500">
-          <span>MASDojo · OWASP MASVS / MASTG</span>
-          <span className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-phosphor" />
-            graded on a real Android emulator
-          </span>
-        </div>
-      </footer>
     </div>
   );
 }

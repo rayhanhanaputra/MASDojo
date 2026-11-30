@@ -70,7 +70,6 @@ export function InstructorPage() {
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex items-start justify-between gap-3">
         <PageHeader
-          eyebrow="instructor"
           title="Tasks"
           subtitle="Publish, hide, and edit tasks (presentation, step-by-step hints/solution, and the server-side answer key). Author new data-driven tasks with an uploaded APK. Device-driven graders (frida/network) still live in the repo. Your edits survive a re-seed."
         />

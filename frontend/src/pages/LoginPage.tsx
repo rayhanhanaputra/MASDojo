@@ -95,7 +95,7 @@ export function AuthShell({
       <div className="w-full max-w-sm animate-rise">
         <div className="mb-8 text-center">
           <Wordmark size="lg" />
-          <p className="mt-3 font-mono text-2xs uppercase text-zinc-400">
+          <p className="mt-3 text-xs text-zinc-400">
             mobile app security dojo · MASVS / MASTG
           </p>
         </div>
@@ -112,13 +112,13 @@ export function AuthShell({
               <span aria-hidden className="font-mono text-base text-phosphor">
                 {p.glyph}
               </span>
-              <p className="mt-1 font-mono text-2xs uppercase text-zinc-200">{p.title}</p>
+              <p className="mt-1 text-xs text-zinc-200">{p.title}</p>
               <p className="mt-1 text-[11px] leading-snug text-zinc-500">{p.body}</p>
             </li>
           ))}
         </ul>
 
-        <p className="mt-8 text-center font-mono text-2xs uppercase text-zinc-600">
+        <p className="mt-8 text-center text-xs text-zinc-600">
           self-hosted · open source · MASVS / MASTG
         </p>
       </div>

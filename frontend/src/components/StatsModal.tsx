@@ -136,7 +136,7 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
   return (
     <div className="rounded-lg border border-ink-400 bg-ink-900/50 px-3 py-2.5">
       <p className="font-mono text-lg font-bold text-phosphor">{value}</p>
-      <p className="font-mono text-2xs uppercase text-zinc-500">{label}</p>
+      <p className="text-xs text-zinc-500">{label}</p>
       {sub && <p className="font-mono text-2xs text-zinc-600">{sub}</p>}
     </div>
   );

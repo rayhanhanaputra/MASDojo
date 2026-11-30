@@ -138,11 +138,10 @@
       hover:border-ink-300 focus:border-phosphor/70 focus:outline-none focus:ring-2 focus:ring-phosphor/25;
   }
   .label {
-    @apply mb-1.5 block font-mono text-2xs font-medium uppercase text-zinc-400;
+    @apply mb-1.5 block text-xs text-zinc-400;
   }
   .eyebrow {
-    /* zinc-400 (not 500) so 10px micro-labels clear WCAG AA on the ink panels. */
-    @apply font-mono text-2xs font-medium uppercase text-zinc-400;
+    @apply text-xs text-zinc-400;
   }
   .mono {
     @apply font-mono;

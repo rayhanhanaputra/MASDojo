@@ -57,7 +57,7 @@ function SystemHealth() {
                 <div className="min-w-0">
                   <p className="text-sm text-zinc-100">
                     {c.component.replace(/_/g, " ")}
-                    <span className={`ml-2 font-mono text-2xs uppercase ${s.text}`}>{s.label}</span>
+                    <span className={`ml-2 text-xs ${s.text}`}>{s.label}</span>
                   </p>
                   <p className="font-mono text-xs text-zinc-500">{c.detail}</p>
                   {c.hint && c.status !== "ok" && (
@@ -598,7 +598,6 @@ export function AdminPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader
-        eyebrow="admin"
         title="Users"
         subtitle="Manage accounts and roles. Learners solve tasks; instructors manage the task catalog; admins manage users. You can't lock yourself out: your own admin role and the last admin are protected."
       />
@@ -613,7 +612,7 @@ export function AdminPage() {
       <Panel className="overflow-x-auto p-0">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-ink-500/60 text-left font-mono text-2xs uppercase text-zinc-500">
+            <tr className="border-b border-ink-500/60 text-left text-xs text-zinc-500">
               <th className="px-4 py-3">User</th>
               <th className="px-4 py-3">Role</th>
               <th className="px-4 py-3">Status</th>

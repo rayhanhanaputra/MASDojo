@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/endpoints";
 import type { ProfileStats } from "../api/types";
-import { ErrorText, PageHeader, Panel, Skeleton } from "../components/ui";
+import { domainName, ErrorText, PageHeader, Panel, Skeleton } from "../components/ui";
 
 export function ProfilePage() {
   const [stats, setStats] = useState<ProfileStats | null>(null);
@@ -26,7 +26,6 @@ export function ProfilePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="learner profile"
         title={stats.display_name}
         subtitle="Your mastery across the curriculum."
         aside={
@@ -55,7 +54,7 @@ export function ProfilePage() {
       <Panel>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="label mb-0">Domain mastery</h2>
-          <span className="font-mono text-2xs uppercase text-zinc-500">MASVS domains</span>
+          <span className="text-xs text-zinc-500">MASVS domains</span>
         </div>
         <ul className="space-y-4">
           {stats.domains.map((d) => {
@@ -64,11 +63,11 @@ export function ProfilePage() {
             return (
               <li key={d.domain}>
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-sm">
-                  <span className="flex items-center gap-2 font-mono text-zinc-100">
+                  <span className="flex items-center gap-2 text-zinc-100">
                     {done && <span className="text-phosphor" aria-label="domain complete">✓</span>}
-                    {d.domain}
+                    {domainName(d.domain)}
                   </span>
-                  <span className="font-mono text-2xs uppercase text-zinc-400">
+                  <span className="text-xs text-zinc-400">
                     <span className="text-zinc-200">{d.tasks_passed}</span>/{d.tasks_total}
                     <span className="mx-2 text-zinc-600">·</span>avg {d.avg_score} pts
                     <span className="mx-2 text-zinc-600">·</span>max diff {d.highest_difficulty_cleared}/5

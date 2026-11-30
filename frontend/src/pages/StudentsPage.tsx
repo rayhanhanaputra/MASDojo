@@ -16,7 +16,6 @@ export function StudentsPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader
-        eyebrow="staff"
         title="Students"
         subtitle="Every learner and their progress. Click a row to see the full per-domain breakdown."
       />
@@ -28,7 +27,7 @@ export function StudentsPage() {
         <Panel className="overflow-x-auto p-0">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-ink-500/60 text-left font-mono text-2xs uppercase text-zinc-500">
+              <tr className="border-b border-ink-500/60 text-left text-xs text-zinc-500">
                 <th className="px-4 py-3">Learner</th>
                 <th className="px-4 py-3">Role</th>
                 <th className="px-4 py-3">Passed</th>

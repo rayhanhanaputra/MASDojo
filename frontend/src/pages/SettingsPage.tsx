@@ -84,7 +84,6 @@ export function SettingsPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <PageHeader
-        eyebrow="settings"
         title="Settings"
         subtitle="Bring your own AI key to unlock the adaptive mentor. Your key is validated, encrypted at rest, used only server-side, never shown again, and deletable at any time. The dojo and its grader work fully without a key."
       />
