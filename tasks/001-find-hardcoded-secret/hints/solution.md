@@ -1,7 +1,7 @@
 **Full solution.**
 
-1. Download **your** copy of the app, `MASDojo-yours.apk`, from this task's
-   challenge files (its API key is unique to you), and decompile it:
+1. Your lab workspace holds **your** copy of the app, `MASDojo-yours.apk` (its
+   API key is unique to you). Decompile it in the lab terminal:
    ```bash
    jadx -d vaultbank_src MASDojo-yours.apk
    ```

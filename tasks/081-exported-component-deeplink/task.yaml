@@ -11,12 +11,10 @@ difficulty: 4
 prereqs:
 - 000-apk-anatomy-recon
 objective: >
-  You're given a decompiled screen that should only appear after login. From the
-  provided AndroidManifest.xml excerpt and decompiled activity, show the activity
-  is exported with a deep link and no caller check - so it could be launched
-  directly, skipping auth - and recover the value that screen reveals. The code
-  obfuscates it rather than storing it in the clear, so you'll reconstruct it
-  statically from the decompiled activity.
+  VaultBank has an admin console that should only appear after login. Pull the
+  installed APK and use its manifest to show the activity is exported with a
+  deep link and no caller check, then launch it directly from the shell -
+  skipping auth - and recover the flag that screen reveals on the device.
 success_type: flag
 submission_schema:
   flag: string

@@ -1,9 +1,11 @@
 """Seeded challenge generator for 031 — Decrypt with a Recovered Key.
 
 Per learner: a hardcoded API key (as recovered by decompiling, shown in the
-decompiled BuildConfig), and an AES-128-CBC blob encrypted under the key's hex
-part. The flag is never in any file — only decrypting the blob with the
-recovered key yields it.
+decompiled BuildConfig served to the workspace), and an AES-128-CBC blob
+encrypted under the key's hex part. The blob lives where the app stores it: in
+VaultBank's private sandbox on the lab device (`device.files`), so the learner
+pulls it with adb. The flag is never in any file — only decrypting the blob with
+the recovered key yields it.
 """
 
 from __future__ import annotations
@@ -41,13 +43,15 @@ def generate(seed: str) -> dict[str, Any]:
         "algorithm: AES-128-CBC (PKCS7)\n"
         "key: the 32 hex chars of the app's hardcoded API key (msd_live_sk_<32-hex>)"
         " -> bytes.fromhex(...). Recover it from decompiled/BuildConfig.java.\n"
-        "ciphertext: base64 in secret.enc; the first 16 bytes are the IV.\n"
+        "ciphertext: base64, stored by the app on the device at\n"
+        "  /data/data/org.masdojo.vaultbank/files/secret.enc\n"
+        "  (pull it with adb); after base64-decoding, the first 16 bytes are the IV.\n"
     )
     return {
         "answer": flag,
         "files": {
             "crypto_params.txt": params,
-            "secret.enc": blob + "\n",
             "decompiled/BuildConfig.java": build_config,
         },
+        "device": {"files": [{"path": "/data/data/{pkg}/files/secret.enc", "content": blob + "\n"}]},
     }

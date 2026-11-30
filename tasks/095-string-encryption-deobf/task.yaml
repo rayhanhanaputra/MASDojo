@@ -11,10 +11,11 @@ difficulty: 4
 prereqs:
 - 091-anti-frida-anti-debug
 objective: >
-  To keep secrets out of a `strings` dump, VaultBank stores them XOR-encrypted and
-  decodes them at runtime. Obfuscation is a speed bump, not a control - the key
-  and ciphertext both ship in the binary. Read the decompiled decode routine,
-  replay the same XOR against the encrypted entry, and recover the hidden reward.
+  To keep secrets out of a `strings` dump, VaultBank stores them XOR-encrypted
+  and decodes them at runtime. Obfuscation is a speed bump, not a control: the key
+  and ciphertext both ship in the binary. Pull the APK from the device, confirm
+  `strings` finds nothing and locate the decoder with jadx, then replay the same
+  XOR on your build's encrypted `reward` entry to recover it.
 success_type: static_assert
 submission_schema:
   value: string

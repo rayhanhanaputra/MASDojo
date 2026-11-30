@@ -12,10 +12,11 @@ difficulty: 3
 prereqs:
 - 005-intercept-api-call
 objective: >
-  You're handed a capture of VaultBank's startup traffic (`capture.txt`) to
-  triage. Most of the requests ride HTTPS, but one endpoint is served over plain
-  HTTP - and it carries a credential. Spot the cleartext request among the
-  encrypted ones, extract the credential, and decode it.
+  Launch VaultBank behind the lab proxy and triage its startup traffic in HTTP
+  history. Most requests ride HTTPS (you only see CONNECT tunnels), but one
+  endpoint is served over plain HTTP - and it carries a credential. Spot the
+  cleartext request among the encrypted ones, extract the credential, and
+  decode it.
 
 success_type: network_assert
 submission_schema:

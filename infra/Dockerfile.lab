@@ -13,9 +13,9 @@ ARG APKTOOL_VERSION=2.9.3
 ENV DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        nano vim less bash ca-certificates curl unzip file xxd \
-        binutils python3 python3-pip git \
-        android-tools-adb \
+        nano vim less bash ca-certificates curl unzip zip file xxd jq \
+        binutils python3 python3-pip git openssl sqlite3 socat netcat-openbsd \
+        android-tools-adb apksigner zipalign \
     && rm -rf /var/lib/apt/lists/*
 
 # Note: `adb` comes from the distro's android-tools-adb (arch-native, so it works
@@ -43,10 +43,12 @@ RUN useradd -m -s /bin/bash labuser && mkdir -p /work && chown labuser:labuser /
 USER labuser
 WORKDIR /work
 
-# A friendly banner + handy paths for the learner.
-RUN printf '%s\n' \
-  'echo "MASDojo lab workstation. Tools: jadx, apktool, adb, frida, strings, python3, nano, vim."' \
-  'echo "Target APK: /targets/app/MASDojo.apk   Task artifacts: /targets/tasks/<id>/artifacts"' \
-  > /home/labuser/.bashrc_msd && echo '. ~/.bashrc_msd' >> /home/labuser/.bashrc
+# Shell setup: prompt, and `-U` -> the lab device for the frida tools
+# (several emulators may be attached to the host's adb server).
+COPY infra/lab/bashrc_msd /etc/masdojo/bashrc
+COPY infra/lab/entrypoint.sh /usr/local/bin/lab-entrypoint
 
+# The entrypoint forwards the host's adb server (and the live targets) onto the
+# container's loopback, where adb AND frida look for them by default.
+ENTRYPOINT ["/usr/local/bin/lab-entrypoint"]
 CMD ["sleep", "infinity"]

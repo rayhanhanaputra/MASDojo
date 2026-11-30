@@ -8,7 +8,7 @@ mastg_refs: ["MASTG-TECH-0011"]
 difficulty: 3
 prereqs: ["000-apk-anatomy-recon"]
 objective: >
-  Pulse enrolls with your code (enrollment.txt), the server issues it a device
+  Pulse enrolls with your code (the lab launches it enrolled as you), the server issues it a device
   token, and the app phones home with that token over cleartext HTTP. Stand up an
   intercepting proxy, capture the telemetry request, and submit the device token
   you observed. It exists only on the wire and is unique to you. The runner

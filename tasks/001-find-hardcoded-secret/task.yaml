@@ -9,10 +9,11 @@ mastg_refs: ["MASTG-TECH-0023"]  # "Reviewing decompiled Java/Kotlin code"
 difficulty: 1
 prereqs: ["000-apk-anatomy-recon"]
 objective: >
-  Download YOUR copy of the target app (MASDojo-yours.apk, in the challenge
-  files below). It talks to a backend using an API key that the developers
-  hardcoded into the binary, and in your copy that key is unique to you.
-  Decompile the APK with jadx, find the embedded key, and submit it.
+  VaultBank talks to its backend with an API key the developers hardcoded into
+  the binary. Your lab workspace holds YOUR copy of the app (MASDojo-yours.apk),
+  in which that key is unique to you. Pull the installed APK to see where apps
+  live on the device, then decompile your copy with jadx in the terminal, find the
+  embedded key, and submit it.
 success_type: "static_assert"
 submission_schema:
   value: "string"   # the recovered API key, e.g. msd_live_sk_xxxxxxxx

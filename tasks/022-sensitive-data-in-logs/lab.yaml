@@ -1,0 +1,43 @@
+briefing: >
+  VaultBank is chatty in logcat, and on Android the system log is readable by
+  anyone with adb (and was readable by other apps on old versions). Somewhere in the
+  noise, a debug HTTP logger printed an `Authorization` header it never should
+  have. Dump the device log, filter it, and decode the leaked credential.
+steps:
+  - title: Start from the running app
+    body: >
+      VaultBank is on screen. Its startup already wrote to the device log.
+    tool: device
+    check: {type: foreground, package: org.masdojo.vaultbank}
+  - title: Dump the log and feel the noise
+    body: >
+      `adb logcat -d` dumps the whole buffer and exits. Count the lines: a real
+      device produces thousands. Reading it top to bottom is not the method.
+    tool: terminal
+    cmd: adb logcat -d | wc -l && adb logcat -d | tail -20
+  - title: Filter for credentials
+    body: >
+      Grep for what secrets look like in HTTP traffic and debug code: auth
+      headers, bearer/basic schemes, token or password keys. `-i` makes it
+      case-insensitive.
+    tool: terminal
+    cmd: adb logcat -d | grep -iE 'authorization|bearer|basic |token|passw'
+    check: {type: terminal, output: 'Authorization: Basic'}
+  - title: Narrow down by tag
+    body: >
+      Each line has a priority and a tag (`D OkHttp: ...`). Once you know the
+      leaking tag, `-s TAG` shows only that logger. That's how you'd watch it live
+      while using the app (`adb logcat -s TAG`, Ctrl+C to stop).
+    tool: terminal
+    cmd: adb logcat -d -s OkHttp
+  - title: Decode the Basic credential
+    body: >
+      HTTP Basic auth is `base64(user:password)`. Decode the value after
+      `Basic` (`echo '<value>' | base64 -d; echo`). The secret is the part after
+      the colon.
+    tool: terminal
+    check: {type: terminal, answer: true}
+  - title: Submit the token
+    body: >
+      Submit only the token (after the colon). It's seeded for you.
+    check: {type: solved}

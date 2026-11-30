@@ -80,7 +80,7 @@ def test_every_implemented_task_grades_correct_and_wrong():
 
 def _solve_from_served_files(tid: str, files: dict) -> str:
     """Solve the learner's OWN generated challenge the way they would — from the
-    served files only (no access to the answer)."""
+    workspace files plus what the lab planted on the device (no access to the answer)."""
     import re
 
     if tid.startswith("031"):  # AES-CBC, IV prefixed; key = hex part of the API key
@@ -102,7 +102,11 @@ def _solve_from_served_files(tid: str, files: dict) -> str:
 @pytest.mark.parametrize("seed", ["learner-a", "learner-b"])
 def test_crypto_tasks_are_actually_solvable(tid, seed):
     spec = generate_challenge(TASKS / tid, seed)
+    device = {
+        f["path"].rsplit("/", 1)[-1]: f["content"] for f in (spec.get("device") or {}).get("files", [])
+    }
     assert spec["answer"] not in json.dumps(spec["files"]), f"{tid}: answer leaked in a file"
-    assert _solve_from_served_files(tid, spec["files"]) == spec["answer"], (
+    assert spec["answer"] not in json.dumps(device), f"{tid}: answer planted in the clear"
+    assert _solve_from_served_files(tid, {**spec["files"], **device}) == spec["answer"], (
         f"{tid}: the learner's ciphertext does not decrypt to their flag"
     )

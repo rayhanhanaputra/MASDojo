@@ -1,7 +1,9 @@
 """Seeded challenge generator for 032 — Break Weak Crypto (AES-ECB, baked-in key).
 
 Per learner: a random 16-byte AES key, XOR-obfuscated with a random mask in the
-decompiled class, and the flag encrypted in ECB mode. The flag is never in any
+decompiled class (served to the workspace), and the flag encrypted in ECB mode.
+The ciphertext is stored in VaultBank's private sandbox on the lab device
+(`device.files`), so the learner pulls it with adb. The flag is never in any
 file — the learner must de-obfuscate the key and decrypt.
 """
 
@@ -49,9 +51,11 @@ def generate(seed: str) -> dict[str, Any]:
         "        return new String(c.doFinal(ciphertext));\n"
         "    }\n"
         "}\n"
-        "// The encrypted blob ships as base64 in weak.enc.\n"
+        "// The app writes the encrypted blob (base64) to its sandbox:\n"
+        "//   /data/data/org.masdojo.vaultbank/files/weak.enc\n"
     )
     return {
         "answer": flag,
-        "files": {"decompiled/CryptoUtil.java": java, "weak.enc": blob + "\n"},
+        "files": {"decompiled/CryptoUtil.java": java},
+        "device": {"files": [{"path": "/data/data/{pkg}/files/weak.enc", "content": blob + "\n"}]},
     }

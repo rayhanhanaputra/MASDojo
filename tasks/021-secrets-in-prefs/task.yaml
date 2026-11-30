@@ -11,10 +11,10 @@ difficulty: 2
 prereqs:
 - 001-find-hardcoded-secret
 objective: >
-  During your assessment of VaultBank you pull the app's private storage. It
-  caches a session token in shared_prefs for "convenience" - but only
-  base64-encoded, which is not encryption. Find the encoded value in the prefs XML
-  and decode it to recover the token.
+  VaultBank caches a session token in its SharedPreferences for "convenience",
+  only base64-encoded, which is not encryption. From the lab terminal, use your
+  root adb shell to explore the app's sandbox (/data/data/org.masdojo.vaultbank),
+  read the prefs XML, and decode the cached value to recover the token.
 success_type: flag
 submission_schema:
   flag: string

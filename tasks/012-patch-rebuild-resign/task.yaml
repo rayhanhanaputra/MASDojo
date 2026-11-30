@@ -24,3 +24,4 @@ submission_schema:
 time_estimate_min: 30
 is_reference: false
 grader_status: implemented
+app_package: "org.masdojo.vaultbank"

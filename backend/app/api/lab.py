@@ -11,26 +11,46 @@ from __future__ import annotations
 
 import asyncio
 import fcntl
+import json
 import os
 import shlex
 import signal
 import struct
 import subprocess
 import termios
+import time
 import urllib.parse
+from pathlib import Path
 
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, WebSocket, status
 from loguru import logger
-from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_or_create_solo_user
 from app.core.config import settings
 from app.core.security import decode_access_token
+from app.core.seeds import derive_seed, generate_challenge
 from app.db.session import get_db
+from app.models.submission import Submission
 from app.models.task import Task
 from app.models.user import User
-from app.schemas.lab import LabSessionCreate, LabSessionView
-from app.services import device_pool, docker_lab, instance_config, lab_session
+from app.schemas.lab import (
+    InterceptToggle,
+    LabSessionView,
+    LabStartRequest,
+    PendingDecision,
+    RepeatRequest,
+)
+from app.services import (
+    device_pool,
+    docker_lab,
+    instance_config,
+    lab_bridge,
+    lab_session,
+    lab_steps,
+    lab_workspace,
+)
+from app.services.queue import get_redis
 
 router = APIRouter(prefix="/lab", tags=["lab"])
 
@@ -57,14 +77,292 @@ def _view(sess, db: Session) -> LabSessionView:
 
 @router.post("/sessions", response_model=LabSessionView)
 def start_session(
-    body: LabSessionCreate,
+    body: LabStartRequest,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> LabSessionView:
     _ensure_enabled(db)
     if db.get(Task, body.task_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Task not found")
-    return _view(lab_session.create(db, user, body.task_id), db)
+    sess = lab_session.create(db, user, body.task_id)
+    if body.prepare:
+        _prepare(sess, db)
+    return _view(sess, db)
+
+
+def workspace_container(sess, db: Session) -> str | None:
+    if instance_config.effective_solo_mode(db):
+        return settings.lab_container if _lab_container_running() else None
+    return docker_lab.session_container_name(sess.id)
+
+
+def _prepare(sess, db: Session) -> None:
+    """Kick off device preparation (agent) and fill the terminal workspace.
+
+    Every launch starts with a clean proxy: no history from earlier labs, no
+    intercept left switched on."""
+    lab_bridge.clear_flows()
+    lab_bridge.set_intercept(False)
+    if lab_bridge.agent_status() is not None:
+        lab_bridge.mark_preparing(sess.id, sess.task_id)
+        lab_bridge.send("prepare", session_id=sess.id, user_id=sess.user_id, task_id=sess.task_id)
+    container = workspace_container(sess, db)
+    if container:
+        try:
+            spec = generate_challenge(
+                Path(settings.tasks_dir) / sess.task_id, derive_seed(sess.user_id, sess.task_id)
+            )
+        except Exception as exc:  # noqa: BLE001 - a broken generator must not block the lab
+            logger.warning("generator failed for {}: {}", sess.task_id, exc)
+            spec = None
+        files = lab_workspace.collect(Path(settings.tasks_dir) / sess.task_id, spec)
+        if files:
+            lab_workspace.sync(container, sess.user_id, sess.task_id, files)
+
+
+def _require_session(db: Session, user: User):
+    _ensure_enabled(db)
+    s = lab_session.get_active(db, user)
+    if s is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "launch the lab first")
+    return s
+
+
+def _agent_call(op: str, timeout: float = 30, **args):
+    try:
+        return lab_bridge.call(op, timeout=timeout, **args)
+    except lab_bridge.AgentUnavailable as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+
+
+@router.get("/sessions/current/status")
+def session_status(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """Launch progress + whether the device agent and the terminal are reachable."""
+    s = _require_session(db, user)
+    agent = lab_bridge.agent_status()
+    return {
+        "session": _view(s, db).model_dump(mode="json"),
+        "agent": agent,
+        "prep": lab_bridge.prep_status(s.id),
+        "terminal": bool(workspace_container(s, db)) or not instance_config.effective_solo_mode(db),
+        "workdir": f"~/{s.task_id}",
+    }
+
+
+@router.post("/device/{action}")
+def device_action(
+    action: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """relaunch: restart the target app. reset: wipe its data, re-plant yours, relaunch.
+    prepare: run the whole launch sequence again."""
+    s = _require_session(db, user)
+    if action == "prepare":
+        _prepare(s, db)
+        return {"queued": True}
+    if action not in ("relaunch", "reset"):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown device action")
+    return _agent_call(action, timeout=90)
+
+
+_PROBE_CACHE: dict[str, object] = {"ts": 0.0, "val": None}
+
+
+def _probe() -> dict | None:
+    if time.time() - float(_PROBE_CACHE["ts"]) < 3:
+        return _PROBE_CACHE["val"]  # type: ignore[return-value]
+    try:
+        val = lab_bridge.call("probe", timeout=5)
+    except Exception:  # noqa: BLE001
+        val = None
+    _PROBE_CACHE.update(ts=time.time(), val=val)
+    return val
+
+
+def _learner_answer(user_id: int, task_id: str) -> str | None:
+    """This learner's seeded answer (server side only, never returned to the client)."""
+    try:
+        spec = generate_challenge(Path(settings.tasks_dir) / task_id, derive_seed(user_id, task_id))
+    except Exception:  # noqa: BLE001
+        return None
+    ans = (spec or {}).get("answer")
+    return str(ans) if ans else None
+
+
+@router.get("/steps/{task_id}")
+def mission_steps(
+    task_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """The task's guided steps, with live checks against the device and proxy."""
+    if db.get(Task, task_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Task not found")
+    doc = lab_steps.load(task_id) or {"briefing": "", "steps": []}
+    s = lab_session.get_active(db, user)
+    since = s.created_at.timestamp() if s is not None and s.task_id == task_id else time.time() + 1
+    needs_probe = any(
+        isinstance(x.get("check"), dict) and x["check"].get("type") in ("foreground", "frida")
+        for x in doc["steps"]
+    )
+    probe = _probe() if (needs_probe and s is not None) else None
+    solved = (
+        db.query(Submission.id)
+        .filter(Submission.user_id == user.id, Submission.task_id == task_id, Submission.status == "passed")
+        .first()
+        is not None
+    )
+    return {
+        "briefing": doc["briefing"],
+        "steps": lab_steps.evaluate(
+            doc["steps"],
+            since,
+            solved,
+            probe,
+            terminal=(lambda: lab_bridge.terminal_text(s.id)) if s is not None and s.task_id == task_id else None,
+            answer=lambda: _learner_answer(user.id, task_id),
+        ),
+        "solved": solved,
+    }
+
+
+# ── workspace files (the Files tab) ─────────────────────────────────────────
+
+_VIEW_MAX = 5 * 1024 * 1024
+
+
+def _workspace_or_409(db: Session, user: User):
+    s = _require_session(db, user)
+    container = workspace_container(s, db)
+    if not container:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "the lab workstation is not running")
+    return s, container
+
+
+@router.get("/workspace")
+def workspace_list(
+    path: str = Query(default=""),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    s, container = _workspace_or_409(db, user)
+    try:
+        entries = lab_workspace.list_dir(container, s.user_id, s.task_id, path)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    return {"path": path.strip("/"), "entries": entries}
+
+
+@router.get("/workspace/file")
+def workspace_file(
+    path: str = Query(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Response:
+    s, container = _workspace_or_409(db, user)
+    try:
+        data = lab_workspace.read_file(container, s.user_id, s.task_id, path, _VIEW_MAX)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    except OverflowError as exc:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "file is larger than 5 MB") from exc
+    name = path.rsplit("/", 1)[-1].replace('"', "")
+    return Response(
+        content=data,
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+# ── proxy (the "Burp" tab) ──────────────────────────────────────────────────
+
+
+@router.get("/proxy/flows")
+def proxy_flows(
+    after: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    _require_session(db, user)
+    return {"flows": lab_bridge.flows(after), "intercept": lab_bridge.intercept_on(),
+            "pending": len(lab_bridge.pending())}
+
+
+@router.get("/proxy/flows/{flow_id}")
+def proxy_flow(
+    flow_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    _require_session(db, user)
+    f = lab_bridge.flow(flow_id)
+    if f is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "flow not found")
+    return f
+
+
+@router.delete("/proxy/flows", status_code=status.HTTP_204_NO_CONTENT)
+def proxy_clear(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> None:
+    _require_session(db, user)
+    lab_bridge.clear_flows()
+
+
+@router.get("/proxy/intercept")
+def proxy_intercept(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+    _require_session(db, user)
+    return {"on": lab_bridge.intercept_on(), "pending": lab_bridge.pending()}
+
+
+@router.put("/proxy/intercept")
+def proxy_set_intercept(
+    body: InterceptToggle,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    _require_session(db, user)
+    lab_bridge.set_intercept(body.on)
+    return {"on": body.on}
+
+
+@router.post("/proxy/pending/{flow_id}")
+def proxy_decide(
+    flow_id: int,
+    body: PendingDecision,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    _require_session(db, user)
+    if body.action not in ("forward", "drop"):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "action must be forward or drop")
+    if body.raw is not None and len(body.raw) > 512 * 1024:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "request too large")
+    if not lab_bridge.decide(flow_id, body.action, body.raw):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "that request is no longer held")
+    return {"ok": True}
+
+
+@router.post("/proxy/repeat")
+def proxy_repeat(
+    body: RepeatRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    _require_session(db, user)
+    if len(body.raw) > 512 * 1024:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "request too large")
+    return _agent_call(
+        "repeat", timeout=30, raw=body.raw, scheme=body.scheme, host=body.host, port=body.port
+    )
 
 
 @router.get("/sessions/current", response_model=LabSessionView)
@@ -85,7 +383,8 @@ def end_session(
     user: User = Depends(get_current_user),
 ) -> None:
     _ensure_enabled(db)
-    lab_session.end(db, user)
+    if lab_session.end(db, user) and lab_bridge.agent_status() is not None:
+        lab_bridge.send("release")
 
 
 # ── WebSocket terminal bridge ───────────────────────────────────────────────
@@ -170,11 +469,18 @@ def _resolve_command(sess, solo: bool, db: Session) -> tuple[list[str] | None, s
         return ["docker", "exec", "-i", name, "bash", "-lc", bootstrap], notice
 
     # Solo: single trusted operator on their own machine.
-    inner = _inner_command(sess.device_serial)
+    agent = lab_bridge.agent_status() or {}
+    serial = agent.get("serial") or sess.device_serial
+    inner = _inner_command(serial)
     if _lab_container_running():
-        workdir = f"/work/{sess.user_id}"
-        bootstrap = f"mkdir -p {shlex.quote(workdir)} && cd {shlex.quote(workdir)} && exec {inner}"
-        return ["docker", "exec", "-i", settings.lab_container, "bash", "-lc", bootstrap], None
+        workdir = lab_workspace.task_workdir(sess.user_id, sess.task_id)
+        # A clean shell: HOME is the task workspace, no banner, nothing spilled.
+        w = shlex.quote(workdir)
+        bootstrap = f"mkdir -p {w} && cd {w} && export HOME={w} && exec bash --rcfile /etc/masdojo/bashrc -i"
+        env = ["-e", f"TASK={sess.task_id}"]
+        if serial and lab_session.valid_serial(serial):
+            env += ["-e", f"ANDROID_SERIAL={serial}"]
+        return ["docker", "exec", "-it", *env, settings.lab_container, "bash", "-lc", bootstrap], None
     return shlex.split(inner), None
 
 
@@ -239,7 +545,6 @@ async def terminal(
     os.close(slave_fd)
 
     loop = asyncio.get_running_loop()
-    await ws.send_text(f"\r\n[lab session {sess.id} · task {sess.task_id}] connected\r\n")
 
     async def pty_to_ws() -> None:
         try:
@@ -247,7 +552,12 @@ async def terminal(
                 data = await loop.run_in_executor(None, _safe_read, master_fd)
                 if not data:
                     break
-                await ws.send_text(data.decode(errors="replace"))
+                text = data.decode(errors="replace")
+                await ws.send_text(text)
+                try:
+                    lab_bridge.record_terminal(sess.id, text)
+                except Exception:  # noqa: BLE001 - checks are best-effort
+                    pass
         except Exception:  # noqa: BLE001 - client gone / fd closed
             pass
 
@@ -289,3 +599,99 @@ def _handle_resize(fd: int, msg: str) -> None:
         _set_winsize(fd, rows, cols)
     except (ValueError, OSError):
         pass
+
+
+# ── Live device screen (WebSocket) ──────────────────────────────────────────
+
+_INPUT_TYPES = {"down", "move", "up", "key", "text"}
+
+
+@router.websocket("/screen")
+async def screen(
+    ws: WebSocket,
+    session_id: int = Query(...),
+    token: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+) -> None:
+    """Relay the device screen (JPEG frames, binary) and the learner's input.
+
+    Frames are published by the lab agent; this endpoint keeps the agent's
+    VIEWERS flag alive while the socket is open so frames only flow when watched.
+    Client -> server messages are JSON input events:
+      {"t":"down"|"move"|"up","x":0..1,"y":0..1} {"t":"key","key":"back"} {"t":"text","text":"..."}
+    """
+    import redis.asyncio as aioredis
+
+    if not (settings.lab_enabled and instance_config.lab_enabled(db)):
+        await ws.close(code=1008)
+        return
+    user = _resolve_ws_user(token, db)
+    sess = lab_session.get_for_terminal(db, session_id, user) if user else None
+    if sess is None:
+        await ws.close(code=1008)
+        return
+    await ws.accept()
+
+    r = aioredis.from_url(settings.redis_url)
+    pubsub = r.pubsub()
+    await pubsub.subscribe(lab_bridge.SCREEN_CH)
+    latest: dict[str, bytes | None] = {"frame": await r.get(lab_bridge.SCREEN_LAST)}
+    have = asyncio.Event()
+    if latest["frame"]:
+        have.set()
+
+    async def keep_watching() -> None:
+        while True:
+            await r.set(lab_bridge.VIEWERS, "1", ex=6)
+            agent = lab_bridge.agent_status()
+            await ws.send_text(json.dumps({"type": "agent", "agent": agent}))
+            await asyncio.sleep(2)
+
+    async def read_frames() -> None:
+        async for msg in pubsub.listen():
+            if msg.get("type") == "message":
+                latest["frame"] = msg["data"]
+                have.set()
+
+    async def send_frames() -> None:
+        while True:
+            await have.wait()
+            have.clear()
+            frame = latest["frame"]
+            if frame:
+                await ws.send_bytes(frame)
+
+    async def read_input() -> None:
+        sync_r = get_redis()
+        while True:
+            raw = await ws.receive_text()
+            try:
+                ev = json.loads(raw)
+            except ValueError:
+                continue
+            if not isinstance(ev, dict) or ev.get("t") not in _INPUT_TYPES:
+                continue
+            clean = {"t": ev["t"]}
+            if ev["t"] in ("down", "move", "up"):
+                try:
+                    clean["x"], clean["y"] = float(ev.get("x")), float(ev.get("y"))
+                except (TypeError, ValueError):
+                    continue
+            elif ev["t"] == "key":
+                clean["key"] = str(ev.get("key", ""))[:20]
+            else:
+                clean["text"] = str(ev.get("text", ""))[:500]
+            sync_r.rpush(lab_bridge.INPUT_Q, json.dumps(clean))
+            sync_r.ltrim(lab_bridge.INPUT_Q, -200, -1)
+
+    tasks = [asyncio.create_task(c()) for c in (keep_watching, read_frames, send_frames, read_input)]
+    try:
+        await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for t in tasks:
+            t.cancel()
+        try:
+            await pubsub.unsubscribe()
+            await r.aclose()
+        except Exception:  # noqa: BLE001
+            pass

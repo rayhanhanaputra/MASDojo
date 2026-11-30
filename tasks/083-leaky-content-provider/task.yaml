@@ -11,11 +11,10 @@ difficulty: 4
 prereqs:
 - 000-apk-anatomy-recon
 objective: >
-  You're given the decompiled source and a query dump for a content provider that
-  is exported to every app on the device. From the provided provider_dump.txt and
-  decompiled source, recover the sensitive value it leaks - it's stored encoded,
-  not encrypted, so you'll decode the value from the dump rather than reading it
-  straight off.
+  VaultBank exposes a content provider to every app on the device. Pull the
+  installed APK, find the exported provider in its manifest, query it from the
+  shell as an outside caller, and recover the sensitive value it leaks - it's
+  stored encoded, not encrypted, so decode the row you get back.
 success_type: flag
 submission_schema:
   flag: string

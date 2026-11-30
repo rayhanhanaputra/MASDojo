@@ -37,6 +37,10 @@ HEARTBEAT_STALE_SEC = 25
 _SERIAL_RE = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
 
 
+def valid_serial(serial: str) -> bool:
+    return bool(_SERIAL_RE.match(serial or ""))
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 

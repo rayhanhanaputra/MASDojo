@@ -1,0 +1,45 @@
+briefing: >
+  VaultBank "protects" a value with AES in **ECB** mode under a key baked into the
+  app, XOR-obfuscated so it doesn't show up as text. Both are the flaw: ECB has no IV
+  and leaks structure, and a key in the APK belongs to everyone who has the APK.
+  Your workspace has the decompiled `CryptoUtil` from your build. The ciphertext
+  is on the device, in the app's sandbox.
+steps:
+  - title: Read the crypto class
+    body: >
+      Open `decompiled/CryptoUtil.java`. Note the transformation string
+      (`AES/ECB/...`), the obfuscated key (`K_ENC`, hex), the mask (`K_XOR`), and
+      where the app writes its blob.
+    tool: terminal
+    cmd: cat decompiled/CryptoUtil.java
+  - title: Compare with the shipped app
+    body: >
+      The installed VaultBank has the same pattern in `CryptoVault` /
+      `SecretsManager`. Pull it and grep the decompiled code for the cipher
+      spec. This is how you'd find it on a real target.
+    tool: terminal
+    cmd: >-
+      adb pull "$(adb shell pm path org.masdojo.vaultbank | cut -d: -f2 | tr -d '\r')" vaultbank.apk && jadx -d vb_src vaultbank.apk >/dev/null; grep -rn 'AES/' vb_src/sources/org/masdojo/vaultbank/
+    check: {type: foreground, package: org.masdojo.vaultbank}
+  - title: Pull the ciphertext from the sandbox
+    body: >
+      Copy the blob off the device (root shell) and look at it: base64 text, a
+      whole number of 16-byte blocks once decoded, and no IV.
+    tool: terminal
+    cmd: adb pull /data/data/org.masdojo.vaultbank/files/weak.enc . && base64 -d weak.enc | xxd
+  - title: De-obfuscate the key
+    body: >
+      Do what `key()` does: hex-decode `K_ENC` and XOR every byte with `K_XOR`.
+      Put your values in and keep the result as hex for openssl.
+    tool: terminal
+    cmd: KEY=$(python3 -c "print(bytes(b ^ 0xMASK for b in bytes.fromhex('K_ENC_HEX')).hex())") && echo "$KEY"
+  - title: Decrypt in ECB mode
+    body: >
+      ECB takes no IV. openssl removes the PKCS#5/7 padding.
+    tool: terminal
+    cmd: base64 -d weak.enc | openssl enc -d -aes-128-ecb -K "$KEY"; echo
+    check: {type: terminal, answer: true}
+  - title: Submit the flag
+    body: >
+      Submit the decrypted `FLAG{...}`. It's seeded for you.
+    check: {type: solved}

@@ -1,9 +1,11 @@
 """Seeded challenge generator for 021 — Secrets in SharedPreferences.
 
 The app caches a session token in shared_prefs — but stored **base64-encoded**,
-as many apps do (base64 is not encryption). The learner must recognise the
-encoded value in the XML and decode it; the plaintext token never appears in the
-file. Seeded per learner so a decoded token can't be shared.
+as many apps do (base64 is not encryption). The prefs XML is planted into
+VaultBank's private sandbox on the lab device (`device.files`), so the learner
+must reach it the way an assessor would: a root shell into
+/data/data/<pkg>/shared_prefs/. The plaintext token never appears in the file.
+Seeded per learner so a decoded token can't be shared.
 """
 
 from __future__ import annotations
@@ -29,4 +31,8 @@ def generate(seed: str) -> dict[str, Any]:
         f'    <string name="auth_token">{b64}</string>\n'
         "</map>\n"
     )
-    return {"answer": token, "files": {"shared_prefs/auth.xml": xml}}
+    return {
+        "answer": token,
+        "files": {},
+        "device": {"files": [{"path": "/data/data/{pkg}/shared_prefs/auth.xml", "content": xml}]},
+    }

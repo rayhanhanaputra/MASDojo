@@ -11,7 +11,7 @@ recoverable offline by replaying the same XOR.
 
 ## How the grader proves it
 The challenge is seeded per-learner (`challenge/generate.py`): the learner
-downloads a decompiled `StringVault` with a per-seed key and encrypted table.
+gets (in the lab workspace) a decompiled `StringVault` with a per-seed key and encrypted table.
 `grader/grade.py` (`grade_seeded_recovered`) regenerates that learner's answer
 from their seed and constant-time compares. The plaintext reward never appears
 verbatim in the challenge files - recovering it *is* proof the learner reversed

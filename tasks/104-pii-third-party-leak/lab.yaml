@@ -1,0 +1,36 @@
+briefing: >
+  On startup VaultBank talks to its own backend and to embedded third-party SDKs
+  (ads, analytics), all through your intercepting proxy. One of the trackers
+  receives the user's email, encoded so it doesn't stand out. Find which request
+  leaves your app's own domain carrying PII, and recover the exact email that left
+  the device.
+steps:
+  - title: Launch VaultBank behind the proxy
+    body: >
+      VaultBank is open on the device and sent its startup requests through the
+      lab proxy. Missed them? Hit **Relaunch app** and they are sent again.
+    tool: device
+    check: {type: foreground, package: org.masdojo.vaultbank}
+  - title: Sort the hosts into first and third party
+    body: >
+      Open **proxy → HTTP history** and look at the host column. `vaultbank`
+      hosts are the app's own backend; everything else is an SDK sending data to
+      someone else. Filter by host to look at one party at a time.
+    tool: proxy
+  - title: Find the request that carries PII
+    body: >
+      Read each third-party request body. Device signals (screen size, ad id) are
+      expected; a short opaque user field is not. Which tracker gets something
+      personal?
+    tool: proxy
+    check: {type: proxy, host: 'thirdparty-metrics\.example', path: '^/collect'}
+  - title: Decode the field
+    body: >
+      The value is base64, not anonymisation. Decode it in the terminal:
+      `echo '<value>' | base64 -d; echo`
+    tool: terminal
+    check: {type: terminal, answer: true}
+  - title: Submit the leaked email
+    body: >
+      Submit the decoded email address exactly. It is seeded for you.
+    check: {type: solved}

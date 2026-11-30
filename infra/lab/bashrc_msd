@@ -1,0 +1,18 @@
+# MASDojo lab shell. HOME is the learner's task workspace; no banner.
+export PS1='\[\e[38;5;245m\]\w\[\e[0m\] \[\e[38;5;48m\]$\[\e[0m\] '
+export HISTFILE=/tmp/.bash_history_lab
+export PATH="/home/labuser/.local/bin:$PATH"
+alias ls='ls --color=auto'
+alias ll='ls -la --color=auto'
+
+# `frida -U` means "the USB device"; with several emulators on the host that is
+# ambiguous, so point -U at this lab's device.
+_msd_dev() {
+  local tool=$1; shift; local args=()
+  for a in "$@"; do
+    if [ "$a" = "-U" ] && [ -n "$ANDROID_SERIAL" ]; then args+=(-D "$ANDROID_SERIAL"); else args+=("$a"); fi
+  done
+  command "$tool" "${args[@]}"
+}
+for _t in frida frida-ps frida-trace frida-kill; do eval "$_t() { _msd_dev $_t \"\$@\"; }"; done
+unset _t

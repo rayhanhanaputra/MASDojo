@@ -11,14 +11,11 @@ difficulty: 3
 prereqs:
 - 081-exported-component-deeplink
 objective: >
-  You're given a decompiled "privilege helper" broadcast receiver that mints an
-  elevation grant - and the manifest entry for it. From the provided
-  AndroidManifest.xml and decompiled/GrantReceiver.java, show it is exported with
-  no permission and never checks who called it, so any app (or a shell broadcast)
-  could invoke the protected action and obtain an effect it shouldn't - then
-  recover the elevation grant it hands out. The code obfuscates the grant rather
-  than returning it in the clear, so reconstruct it statically by replaying the
-  receiver's own decode on your seeded values.
+  VaultBank ships a "privilege helper" broadcast receiver that mints an
+  elevation grant. Pull the installed APK and use its manifest and code to
+  show the receiver is exported with no permission and never checks who called
+  it - then act as that low-privileged caller: send the broadcast from the
+  shell and recover the elevation grant it hands back.
 success_type: flag
 submission_schema:
   flag: string

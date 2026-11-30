@@ -17,19 +17,16 @@ The secure version guards the receiver with a signature-level permission and
 checks the caller, or simply does not export a privilege-granting action.
 
 ## How the grader proves it
-The challenge is seeded per-learner (`challenge/generate.py`): the learner gets
-the manifest entry (proving the receiver is exported and unguarded) and the
-decompiled receiver, whose grant token is XOR-obfuscated with a per-seed key.
+The challenge is seeded per-learner (`challenge/generate.py`): the lab plants the
+learner's grant into VaultBank's sandbox (`files/lab/grant`, read by `LabData`), so
+it is only obtainable by invoking the unguarded receiver on the device.
 `grader/grade.py` (`grade_seeded_recovered`) regenerates that learner's grant and
-constant-time compares. The grant never appears in cleartext in the challenge
-files, so recovering it is proof the learner understood the confused-deputy path
-and reconstructed the value.
+constant-time compares.
 
-On a KVM host / real AVD the same effect is observable live:
 ```bash
 adb shell am broadcast -a org.masdojo.vaultbank.action.ELEVATE \
-  --es requester attacker org.masdojo.vaultbank
-adb logcat -s VaultBank   # MASDOJO_GRANT / MASDOJO_UNLOCK:<grant>
+  --es requester attacker -n org.masdojo.vaultbank/.GrantReceiver
+# Broadcast completed: result=0, data="<grant>"
 ```
 
 ## Rebuilding the target

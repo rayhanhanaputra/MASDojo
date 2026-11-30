@@ -1,10 +1,10 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useParams } from "react-router-dom";
 import { useAuth } from "./auth/AuthContext";
 import { Layout } from "./components/Layout";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { DashboardPage } from "./pages/DashboardPage";
-import { TaskPage } from "./pages/TaskPage";
+import { LabWorkspacePage } from "./pages/LabWorkspacePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { AdminPage } from "./pages/AdminPage";
@@ -45,6 +45,11 @@ function Protected({ children }: { children: ReactNode }) {
   return user ? <>{children}</> : <Navigate to="/login" replace />;
 }
 
+function LegacyLabRedirect() {
+  const { taskId = "" } = useParams();
+  return <Navigate to={`/tasks/${taskId}`} replace />;
+}
+
 export default function App() {
   const { soloMode } = useAuth();
   return (
@@ -55,6 +60,16 @@ export default function App() {
         path="/register"
         element={soloMode ? <Navigate to="/" replace /> : <RegisterPage />}
       />
+      {/* A task IS its lab: a full-screen workspace, outside the page chrome. */}
+      <Route path="/tasks/:taskId/lab" element={<LegacyLabRedirect />} />
+      <Route
+        path="/tasks/:taskId"
+        element={
+          <Protected>
+            <LabWorkspacePage />
+          </Protected>
+        }
+      />
       <Route
         element={
           <Protected>
@@ -63,7 +78,6 @@ export default function App() {
         }
       >
         <Route path="/" element={<DashboardPage />} />
-        <Route path="/tasks/:taskId" element={<TaskPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route

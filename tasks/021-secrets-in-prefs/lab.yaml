@@ -1,0 +1,45 @@
+briefing: >
+  Apps keep "convenience" data in their private sandbox, assuming nobody else can
+  read it. On a rooted device (or via a backup) you can. VaultBank caches a session
+  token in its SharedPreferences, base64-encoded, which is not encryption. Go into
+  the app's sandbox on the device and recover it.
+steps:
+  - title: Find the app's sandbox
+    body: >
+      Each app's private data lives in `/data/data/<package>/`. Your `adb shell`
+      is root, so you can list it. Note the standard folders:
+      `shared_prefs/`, `databases/`, `files/`, `cache/`.
+    tool: terminal
+    cmd: adb shell ls -la /data/data/org.masdojo.vaultbank/
+    check: {type: foreground, package: org.masdojo.vaultbank}
+  - title: Check who can read the prefs
+    body: >
+      Look at owner and mode: the files belong to the app's own uid with
+      `rw-rw----`. Only the app and root can read them. That's the whole
+      protection.
+    tool: terminal
+    cmd: adb shell ls -la /data/data/org.masdojo.vaultbank/shared_prefs/
+  - title: Read the prefs XML
+    body: >
+      SharedPreferences are plain XML maps of name → value. Read each file and
+      look for anything session-like. A value made of `A-Za-z0-9+/` with `=`
+      padding is a base64 tell.
+    tool: terminal
+    cmd: adb shell 'cat /data/data/org.masdojo.vaultbank/shared_prefs/*.xml'
+    check: {type: terminal, output: 'auth_token'}
+  - title: Pull a copy for your report
+    body: >
+      Assessors keep evidence. Pull the whole `shared_prefs` folder into your
+      workspace.
+    tool: terminal
+    cmd: adb pull /data/data/org.masdojo.vaultbank/shared_prefs/ ./shared_prefs && ls -la shared_prefs
+  - title: Decode the cached token
+    body: >
+      Base64 is an encoding, not a lock. Decode the suspicious value:
+      `echo '<value>' | base64 -d; echo`
+    tool: terminal
+    check: {type: terminal, answer: true}
+  - title: Submit the token
+    body: >
+      Submit the decoded token. It's seeded for you.
+    check: {type: solved}

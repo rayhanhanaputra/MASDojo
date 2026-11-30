@@ -10,11 +10,11 @@ mastg_refs:
 difficulty: 1
 prereqs: []
 objective: >
-  First contact with VaultBank's "Recon" build. You've decoded the APK
-  (`apktool d`) and have its manifest and resources. Go through them the way you
-  would on any engagement - note the components and permissions, then dig through
-  the strings. A leftover debug secret is hiding among them, but it's
-  base64-encoded, not plaintext. Find the odd one out and decode it.
+  First contact with VaultBank. In the lab terminal, pull the installed APK off
+  the device (`pm path`, `adb pull`), decode it with `apktool d`, and map its
+  components and permissions. Then sweep the decoded resources of the internal
+  Recon build in your workspace: a leftover debug secret hides among the strings,
+  base64-encoded. Find the odd one out and decode it.
 success_type: static_assert
 submission_schema:
   value: string

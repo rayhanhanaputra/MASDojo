@@ -159,20 +159,19 @@ services:
       dockerfile: infra/Dockerfile.lab
     profiles: ["lab"]
     # Deliberately NO env_file: this container must not see backend secrets.
-    # Point adb at the host's adb server so the terminal can drive the host's
-    # emulator. On a KVM runner, set this to the runner's adb instead. Start the
-    # host server on all interfaces first: `adb -a -P 5037 nodaemon server`.
+    # Its entrypoint forwards the host's adb server (the emulator) and vulnapi
+    # onto the container's loopback, so `adb`, `frida -U` and
+    # http://localhost:8091 work in the terminal exactly as on a laptop.
     environment:
-      ADB_SERVER_SOCKET: tcp:host.docker.internal:5037
+      ADB_HOST: host.docker.internal
     extra_hosts:
       - "host.docker.internal:host-gateway"
     command: ["sleep", "infinity"]
     volumes:
-      # Sibling mounts under /targets (not /targets itself, which would make the
-      # parent read-only and block the nested mounts).
+      # Only the shared practice target. NOT tasks/ or the task store: those hold
+      # the graders, hints and reference solutions. A learner's task files are
+      # written into /work/<uid>/<task> by the backend when the lab launches.
       - ./apps/vaultbank:/targets/app:ro
-      - ./tasks:/targets/tasks:ro
-      - task-store:/targets/task-store:ro
       - lab-work:/work
 
 volumes:

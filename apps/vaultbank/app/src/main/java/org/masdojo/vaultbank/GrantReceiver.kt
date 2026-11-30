@@ -27,7 +27,7 @@ class GrantReceiver : BroadcastReceiver() {
 
         // NO caller check, NO permission: whoever asks, gets elevated.
         val requester = intent.getStringExtra(EXTRA_REQUESTER) ?: "anonymous"
-        val grant = mintGrant(requester)
+        val grant = LabData.read(context, "grant", mintGrant(requester))
 
         Log.w(TAG, "MASDOJO_GRANT: elevated caller '$requester' with no authorization check")
         // The privileged effect handed back to the caller (a grant token that the

@@ -30,6 +30,14 @@ device = [
     "frida-tools>=12.4,<13",
     "mitmproxy>=10.3",
 ]
+# The in-browser lab (python -m runner.lab.agent): live screen over the
+# emulator's gRPC controller, JPEG encoding, and the lab proxy (mitmproxy).
+lab = [
+    "grpcio>=1.60",
+    "grpcio-tools>=1.60",
+    "Pillow>=10.0",
+    "mitmproxy>=10.3",
+]
 dev = [
     "pytest>=8.0",
     "ruff>=0.4",

@@ -22,3 +22,26 @@ class LabSessionView(BaseModel):
 
 class LabSessionCreate(BaseModel):
     task_id: str
+
+
+class LabStartRequest(BaseModel):
+    task_id: str
+    # Re-run device preparation (install, plant data, launch). The workspace
+    # asks for it on "Launch lab"; reconnects don't.
+    prepare: bool = True
+
+
+class InterceptToggle(BaseModel):
+    on: bool
+
+
+class PendingDecision(BaseModel):
+    action: str  # forward | drop
+    raw: str | None = None
+
+
+class RepeatRequest(BaseModel):
+    raw: str
+    scheme: str = "http"
+    host: str
+    port: int = 80

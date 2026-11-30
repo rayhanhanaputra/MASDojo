@@ -1,0 +1,35 @@
+briefing: >
+  VaultBank has an internal admin console that should only appear after login.
+  Exported components are part of an app's public attack surface: if the manifest
+  exports that screen with a deep link and nothing checks the caller, anyone can
+  open it directly. Prove it, and read the value the console reveals to **you**.
+steps:
+  - title: Pull the installed APK
+    body: >
+      Ask the package manager where VaultBank's APK lives, then pull it into your
+      workspace.
+    tool: terminal
+    cmd: 'adb pull "$(adb shell pm path org.masdojo.vaultbank | head -1 | cut -d: -f2)" vaultbank.apk'
+  - title: Find the exported deep link in the manifest
+    body: >
+      Decode the APK and look for activities with `android:exported="true"` and a
+      `VIEW` intent filter with a `<data android:scheme=…>`. Note the scheme and
+      host, and whether any permission guards it.
+    tool: terminal
+    cmd: apktool d -f -o vb vaultbank.apk && grep -n -B3 -A8 'android:scheme' vb/AndroidManifest.xml
+  - title: Launch the screen from outside the app
+    body: >
+      Any app (or the shell) can fire that deep link. `-W` waits until the
+      activity is up. No login is asked for.
+    tool: terminal
+    cmd: adb shell am start -W -a android.intent.action.VIEW -d vaultbank://admin
+    check: {type: foreground, package: org.masdojo.vaultbank}
+  - title: Read the admin console
+    body: >
+      Look at the device screen: the console renders a flag and an internal
+      endpoint. The flag is seeded for you.
+    tool: device
+  - title: Submit the flag
+    body: >
+      Submit the `FLAG{…}` shown on the admin console.
+    check: {type: solved}

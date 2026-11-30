@@ -1,0 +1,246 @@
+"""mitmproxy addon behind the lab's built-in intercepting proxy ("Burp" tab).
+
+Loaded by `mitmdump -s` (see agent.LabProxy). For every request that crosses the
+device's proxy it records a flow into Redis for the browser's HTTP history, can
+hold it for the learner to edit/forward/drop (intercept), and routes it:
+
+  * 10.0.2.2 (the emulator's alias for the host) -> 127.0.0.1 on the host, so
+    the device reaches the same services the learner does (vulnapi, Pulse API).
+  * hosts under the reserved example/test/invalid TLDs never leave the laptop:
+    a local sinkhole answers them (the scenario's "internet").
+
+HTTPS is passed through untouched (no CA on the device) and recorded as a TLS
+tunnel, which is exactly what a tester sees before they deal with pinning/CA.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import re
+import time
+
+import redis
+from mitmproxy import ctx, http
+
+from runner.lab import keys
+
+BODY_CAP = 64 * 1024
+SINK_SUFFIXES = (".example", ".test", ".invalid", ".example.com", ".example.net", ".example.org")
+HOLD_TIMEOUT_SEC = 300
+# Android's own background chatter (Play services, RCS, ...): passed through but
+# not recorded, so the history shows the target app, not the OS.
+NOISE = re.compile(
+    r"(^|\.)(googleapis\.com|google\.com|gstatic\.com|gvt\d\.com|googleusercontent\.com|"
+    r"ggpht\.com|doubleclick\.net|android\.com|googlesyndication\.com|youtube\.com|"
+    r"googlevideo\.com|app-measurement\.com|crashlytics\.com|firebaseio\.com)$"
+)
+
+_r = redis.Redis.from_url(os.environ.get("REDIS_URL", "redis://localhost:6379/0"), decode_responses=True)
+
+
+def _text(raw: bytes | None) -> tuple[str, bool]:
+    if not raw:
+        return "", False
+    cut = raw[:BODY_CAP]
+    try:
+        return cut.decode("utf-8"), len(raw) > BODY_CAP
+    except UnicodeDecodeError:
+        return f"<{len(raw)} bytes of binary data>", len(raw) > BODY_CAP
+
+
+def _record(fid: int, doc: dict) -> None:
+    _r.hset(keys.FLOWS, str(fid), json.dumps(doc))
+
+
+def _new_id() -> int:
+    fid = int(_r.incr(keys.FLOW_SEQ))
+    _r.rpush(keys.FLOW_IDS, fid)
+    # Keep the history bounded.
+    while _r.llen(keys.FLOW_IDS) > keys.MAX_FLOWS:
+        old = _r.lpop(keys.FLOW_IDS)
+        if old:
+            _r.hdel(keys.FLOWS, old)
+    return fid
+
+
+def _req_doc(flow: http.HTTPFlow, fid: int, source: str = "device") -> dict:
+    req = flow.request
+    body, trunc = _text(req.raw_content)
+    return {
+        "id": fid,
+        "ts": time.time(),
+        "source": source,
+        "method": req.method,
+        "scheme": req.scheme,
+        "host": req.pretty_host,
+        "port": req.port,
+        "path": req.path,
+        "http_version": req.http_version,
+        "req_headers": [[k, v] for k, v in req.headers.items(multi=True)],
+        "req_body": body,
+        "req_truncated": trunc,
+        "state": "pending",
+    }
+
+
+def parse_raw_request(raw: str) -> tuple[str, str, str, list[tuple[str, str]], bytes]:
+    """'GET /p HTTP/1.1\\r\\nH: v\\r\\n\\r\\nbody' -> (method, path, version, headers, body)."""
+    raw = raw.replace("\r\n", "\n")
+    head, _, body = raw.partition("\n\n")
+    lines = head.split("\n")
+    parts = lines[0].split(" ")
+    if len(parts) < 2:
+        raise ValueError("first line must be: METHOD /path HTTP/1.1")
+    method, path = parts[0].upper(), parts[1]
+    version = parts[2] if len(parts) > 2 else "HTTP/1.1"
+    headers = []
+    for line in lines[1:]:
+        if ":" in line:
+            k, v = line.split(":", 1)
+            headers.append((k.strip(), v.strip()))
+    return method, path, version, headers, body.encode()
+
+
+class LabProxy:
+    def load(self, loader) -> None:  # noqa: ANN001
+        ctx.log.info("masdojo lab proxy addon loaded")
+
+    # TLS tunnels (passed through): record them so the learner sees the app
+    # *is* talking, just not in the clear.
+    def http_connect(self, flow: http.HTTPFlow) -> None:
+        if NOISE.search(flow.request.pretty_host):
+            return
+        fid = _new_id()
+        doc = _req_doc(flow, fid)
+        doc.update(state="tunnel", status=200, reason="Connection established (TLS, not decrypted)")
+        _record(fid, doc)
+
+    async def request(self, flow: http.HTTPFlow) -> None:
+        if flow.request.method == "CONNECT":
+            return
+        if NOISE.search(flow.request.pretty_host) and "X-MASDojo-Source" not in flow.request.headers:
+            return
+        fid = flow.metadata.get("lab_id")
+        if fid is None:
+            fid = _new_id()
+            flow.metadata["lab_id"] = fid
+        # Scripted app traffic (agent._emit_traffic) is tagged so only it gets
+        # the task's canned responses; the learner's own taps get a generic one.
+        flow.metadata["scripted"] = "X-MASDojo-Scripted" in flow.request.headers
+        if flow.metadata["scripted"]:
+            del flow.request.headers["X-MASDojo-Scripted"]
+        source = flow.request.headers.get("X-MASDojo-Source", "device")
+        if "X-MASDojo-Source" in flow.request.headers:
+            del flow.request.headers["X-MASDojo-Source"]
+        doc = _req_doc(flow, fid, source)
+        flow.metadata["lab_t0"] = time.time()
+
+        if source == "device" and _r.get(keys.INTERCEPT) == "1":
+            doc["state"] = "intercepted"
+            _record(fid, doc)
+            _r.sadd(keys.PENDING, fid)
+            decision = await self._await_decision(fid)
+            _r.srem(keys.PENDING, fid)
+            if decision.get("action") == "drop":
+                doc["state"] = "dropped"
+                _record(fid, doc)
+                flow.kill()
+                return
+            if decision.get("raw"):
+                try:
+                    self._apply_edit(flow, decision["raw"])
+                    doc = _req_doc(flow, fid, source)
+                    doc["edited"] = True
+                except ValueError as exc:
+                    doc["edit_error"] = str(exc)
+            doc["state"] = "pending"
+            doc["held"] = True
+        _record(fid, doc)
+        flow.metadata["lab_doc"] = doc
+        self._route(flow)
+
+    async def _await_decision(self, fid: int) -> dict:
+        deadline = time.time() + HOLD_TIMEOUT_SEC
+        key = keys.DECISION.format(id=fid)
+        while time.time() < deadline:
+            raw = _r.lpop(key)
+            if raw:
+                try:
+                    return json.loads(raw)
+                except ValueError:
+                    return {"action": "forward"}
+            if _r.get(keys.INTERCEPT) != "1":
+                return {"action": "forward"}  # intercept switched off: release
+            await asyncio.sleep(0.15)
+        return {"action": "forward"}
+
+    @staticmethod
+    def _apply_edit(flow: http.HTTPFlow, raw: str) -> None:
+        method, path, _version, headers, body = parse_raw_request(raw)
+        req = flow.request
+        req.method = method
+        req.path = path
+        req.headers.clear()
+        for k, v in headers:
+            req.headers.add(k, v)
+        req.content = body
+        if body or "content-length" in req.headers:
+            req.headers["content-length"] = str(len(body))
+
+    @staticmethod
+    def _route(flow: http.HTTPFlow) -> None:
+        req = flow.request
+        host = req.pretty_host
+        if host == "10.0.2.2":
+            host_header = req.headers.get("host")
+            req.host = "127.0.0.1"
+            if host_header:
+                req.headers["host"] = host_header
+        elif host.endswith(SINK_SUFFIXES):
+            # The scenario's stand-in servers: a response the task registered for
+            # this endpoint, else a generic 200.
+            path = req.path.split("?", 1)[0]
+            canned = _r.hget(keys.SINK, f"{req.method} {host}{path}") if flow.metadata.get("scripted") else None
+            status, body, headers = 200, json.dumps({"ok": True}), {"Content-Type": "application/json"}
+            if canned:
+                c = json.loads(canned)
+                status = int(c.get("status", 200))
+                body = c.get("body", "")
+                if not isinstance(body, str):
+                    body = json.dumps(body)
+                headers = dict(c.get("headers") or {"Content-Type": "application/json"})
+            headers["Server"] = "masdojo-sinkhole"
+            flow.response = http.Response.make(status, body.encode(), headers)
+
+    def response(self, flow: http.HTTPFlow) -> None:
+        self._finish(flow)
+
+    def error(self, flow: http.HTTPFlow) -> None:
+        self._finish(flow, error=str(flow.error) if flow.error else "error")
+
+    def _finish(self, flow: http.HTTPFlow, error: str | None = None) -> None:
+        fid = flow.metadata.get("lab_id")
+        doc = flow.metadata.get("lab_doc")
+        if fid is None or doc is None:
+            return
+        if flow.response is not None:
+            resp = flow.response
+            body, trunc = _text(resp.raw_content)
+            doc.update(
+                status=resp.status_code,
+                reason=resp.reason,
+                resp_headers=[[k, v] for k, v in resp.headers.items(multi=True)],
+                resp_body=body,
+                resp_truncated=trunc,
+                size=len(resp.raw_content or b""),
+            )
+        if error:
+            doc["error"] = error
+        doc["state"] = "error" if error and flow.response is None else "done"
+        doc["duration_ms"] = int((time.time() - flow.metadata.get("lab_t0", time.time())) * 1000)
+        _record(fid, doc)
+
+
+addons = [LabProxy()]

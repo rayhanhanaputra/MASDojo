@@ -1,16 +1,13 @@
 **Full solution.** Reconstruct your AES key from `CryptoUtil`: hex-decode `K_ENC`
-and XOR every byte with `K_XOR`. Then AES-ECB-decrypt the base64 ciphertext in
-`weak.enc` and strip the PKCS#7 padding:
+and XOR every byte with `K_XOR`. Pull the ciphertext from the app's sandbox and
+AES-ECB-decrypt it (openssl strips the PKCS#7 padding):
 
-```python
-import base64, re
-from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
-java = open('decompiled/CryptoUtil.java').read()
-mask = int(re.search(r"K_XOR = 0x([0-9a-f]+)", java).group(1), 16)
-key = bytes(b ^ mask for b in bytes.fromhex(re.search(r'K_ENC = "([0-9a-f]+)"', java).group(1)))
-d = Cipher(algorithms.AES(key), modes.ECB()).decryptor()
-pt = d.update(base64.b64decode(open('weak.enc').read())) + d.finalize()
-print(pt[:-pt[-1]].decode())
+```bash
+adb pull /data/data/org.masdojo.vaultbank/files/weak.enc .
+ENC=$(grep -o 'K_ENC = "[0-9a-f]*"' decompiled/CryptoUtil.java | cut -d'"' -f2)
+MASK=$(grep -o 'K_XOR = 0x[0-9a-f]*' decompiled/CryptoUtil.java | cut -d' ' -f3)
+KEY=$(python3 -c "print(bytes(b ^ $MASK for b in bytes.fromhex('$ENC')).hex())")
+base64 -d weak.enc | openssl enc -d -aes-128-ecb -K "$KEY"; echo
 ```
 The plaintext is your `FLAG{3cb_l3aks_th3_p3ngu1n_…}`. Lesson: ECB + a hardcoded
 key is trivially reversible by anyone with the app.

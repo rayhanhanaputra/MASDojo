@@ -1,0 +1,42 @@
+briefing: >
+  VaultBank encrypts data it stores on the phone, and the "storage key" is the same
+  API key hardcoded in the app. Your workspace has the decompiled `BuildConfig`
+  from your build and the crypto parameters you reverse-engineered. The
+  ciphertext is on the device, in the app's sandbox. Pull it and decrypt it with
+  the recovered key.
+steps:
+  - title: Recover the key from the decompiled code
+    body: >
+      Read `decompiled/BuildConfig.java` and `crypto_params.txt`. The AES-128 key
+      is the 32 hex characters after the `msd_live_sk_` prefix (16 bytes).
+    tool: terminal
+    cmd: cat decompiled/BuildConfig.java crypto_params.txt
+  - title: Find where the app stores its data
+    body: >
+      Apps write private files under `/data/data/<pkg>/files/`. List it (root
+      shell) and find the encrypted blob.
+    tool: terminal
+    cmd: adb shell ls -laR /data/data/org.masdojo.vaultbank/files/
+    check: {type: foreground, package: org.masdojo.vaultbank}
+  - title: Pull the ciphertext
+    body: >
+      Copy it into your workspace and base64-decode it to raw bytes.
+    tool: terminal
+    cmd: adb pull /data/data/org.masdojo.vaultbank/files/secret.enc . && base64 -d secret.enc > blob.bin && xxd blob.bin | head
+  - title: Split off the IV
+    body: >
+      CBC needs an IV, and this app prepends it to the ciphertext: the first 16
+      bytes are the IV, the rest is ciphertext. `openssl` wants the IV as hex.
+    tool: terminal
+    cmd: IV=$(head -c16 blob.bin | xxd -p) && tail -c +17 blob.bin > ct.bin && echo "IV=$IV"
+  - title: Decrypt with openssl
+    body: >
+      Put your 32-hex key in place of `KEYHEX`. openssl strips the PKCS#7
+      padding for you. A "bad decrypt" means the key or IV is wrong.
+    tool: terminal
+    cmd: openssl enc -d -aes-128-cbc -K KEYHEX -iv "$IV" -in ct.bin; echo
+    check: {type: terminal, answer: true}
+  - title: Submit the flag
+    body: >
+      Submit the decrypted `FLAG{...}`. It's seeded for you.
+    check: {type: solved}

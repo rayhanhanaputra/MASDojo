@@ -6,8 +6,10 @@
 
     <!-- Declarative certificate pinning for the API host (MASVS-NETWORK-2).
          The OkHttp CertificatePinner in ApiConfig.kt pins the same host in
-         code; both are bypass targets for task 061. -->
-    <domain-config cleartextTrafficPermitted="false">
+         code; both are bypass targets for task 061. The pins only govern TLS:
+         cleartext stays permitted here too, because the login deliberately
+         goes over plain HTTP (task 051) and must reach the learner's proxy. -->
+    <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="true">api.vaultbank.example</domain>
         <pin-set>
             <pin digest="SHA-256">AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=</pin>

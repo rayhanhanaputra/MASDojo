@@ -1,0 +1,45 @@
+briefing: >
+  To keep secrets out of a `strings` dump, VaultBank stores constants
+  XOR-encrypted and decodes them at runtime. That's anti-static-analysis, not a
+  control: the key and the ciphertext ship in the same binary. Confirm that on the
+  installed app, then break your build's string table (the decompiled
+  `StringVault` in your workspace) and recover the hidden reward.
+steps:
+  - title: Pull the APK off the device
+    body: >
+      Find VaultBank's `base.apk` and copy it into your workspace.
+    tool: terminal
+    cmd: >-
+      adb pull "$(adb shell pm path org.masdojo.vaultbank | cut -d: -f2 | tr -d '\r')" vaultbank.apk
+    check: {type: foreground, package: org.masdojo.vaultbank}
+  - title: Try the lazy way first
+    body: >
+      `strings` on the dex is the first thing an analyst runs. Search for flags,
+      rewards, routes. String encryption exists to make this come back empty.
+    tool: terminal
+    cmd: unzip -p vaultbank.apk 'classes*.dex' | strings -n 6 | grep -iE 'flag\{|reward' || echo "nothing in cleartext"
+  - title: Find the decoder in the decompiled app
+    body: >
+      Decompile and look for the routine every protected string goes through.
+      Look for a static key and a hex table next to a loop that XORs bytes.
+    tool: terminal
+    cmd: jadx -d vb_src vaultbank.apk >/dev/null; grep -rln 'xor\|\^' vb_src/sources/org/masdojo/vaultbank/ ; cat vb_src/sources/org/masdojo/vaultbank/StringVault.java
+  - title: Read your build's string table
+    body: >
+      `decompiled/StringVault.java` in your workspace is the same routine from
+      your build, with its own key and table. Note `XOR_KEY` and the `reward`
+      entry's hex.
+    tool: terminal
+    cmd: cat decompiled/StringVault.java
+  - title: Replay the decode
+    body: >
+      Hex-decode the ciphertext, XOR every byte with the key, read ASCII. Fill in
+      your values:
+      `python3 -c "print(bytes(b ^ 0xKEY for b in bytes.fromhex('REWARD_HEX')).decode())"`
+      (Try a decoy entry first to check your method.)
+    tool: terminal
+    check: {type: terminal, answer: true}
+  - title: Submit the reward
+    body: >
+      Submit the decoded `FLAG{...}`. It's seeded for you.
+    check: {type: solved}

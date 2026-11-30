@@ -11,15 +11,13 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from fastapi.responses import JSONResponse, StreamingResponse
 from loguru import logger
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.security import create_stream_token, decode_access_token
-from app.db.session import SessionLocal
-from app.services.queue import get_redis
-
 from app.api.deps import get_current_user
-from app.db.session import get_db
+from app.core.security import create_stream_token, decode_access_token
+from app.db.session import SessionLocal, get_db
 from app.models.progress import Progress
 from app.models.submission import (
     STATUS_ERROR,
@@ -33,7 +31,7 @@ from app.models.user import User
 from app.schemas.submission import SubmissionPublic, SubmitRequest
 from app.services import instance_config
 from app.services import proof as proof_service
-from app.services.queue import enqueue_grading_job
+from app.services.queue import enqueue_grading_job, get_redis
 
 router = APIRouter(prefix="/submissions", tags=["submissions"])
 
@@ -168,6 +166,10 @@ async def submit_apk(
             status.HTTP_400_BAD_REQUEST, "This task does not accept an APK submission."
         )
     data = await file.read()
+    return _accept_apk(db, user, task, data, file.filename or "patched.apk")
+
+
+def _accept_apk(db: Session, user: User, task: Task, data: bytes, filename: str) -> Submission:
     if len(data) > _MAX_APK_BYTES:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "APK is too large.")
     if data[:2] != b"PK":
@@ -179,11 +181,48 @@ async def submit_apk(
         db,
         user,
         task,
-        {"filename": file.filename or "patched.apk", "size": len(data)},
+        {"filename": filename, "size": len(data)},
         apk_b64=base64.b64encode(data).decode(),
     )
-    logger.info("user {} uploaded APK for task {} (submission {})", user.id, task_id, submission.id)
+    logger.info("user {} submitted APK for task {} (submission {})", user.id, task.id, submission.id)
     return submission
+
+
+class LabFileSubmit(BaseModel):
+    path: str
+
+
+@router.post(
+    "/{task_id}/apk-from-lab", response_model=SubmissionPublic, status_code=status.HTTP_202_ACCEPTED
+)
+def submit_apk_from_lab(
+    task_id: str,
+    body: LabFileSubmit,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Submission:
+    """Submit an APK the learner built in their lab terminal (path in the task workspace)."""
+    from app.api.lab import workspace_container
+    from app.services import lab_session, lab_workspace
+
+    task = db.get(Task, task_id)
+    if not task:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Task not found")
+    if task.success_type != "patch_assert" or task.grader_status != "implemented":
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This task does not accept an APK submission.")
+    sess = lab_session.get_active(db, user)
+    container = workspace_container(sess, db) if sess is not None and sess.task_id == task_id else None
+    if not container:
+        raise HTTPException(status.HTTP_409_CONFLICT, "launch the lab for this task first")
+    try:
+        data = lab_workspace.read_file(container, user.id, task_id, body.path, _MAX_APK_BYTES)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    except OverflowError as exc:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "APK is too large.") from exc
+    return _accept_apk(db, user, task, data, body.path.rsplit("/", 1)[-1])
 
 
 @router.get("/{submission_id}", response_model=SubmissionPublic)

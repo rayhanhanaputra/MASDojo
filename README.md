@@ -99,7 +99,24 @@ local device:
 make avd-up        # create a rooted local AVD and a matching frida-server
 make avd-check     # confirm it is ready
 make runner-host   # grade against your local AVD in attach mode
+make lab-host      # (second terminal) the in-browser lab: live device, proxy, device prep
 ```
+
+Then press **▶ Launch lab** on any task. You get one full-screen workspace:
+
+- **Mission**: the task's steps, ticked off live as the lab sees you do them
+  (the app is on screen, frida-server answers, the request crossed your proxy, you
+  replayed it in Repeater, the grader passed).
+- **Device**: the emulator itself, in the browser. Click, swipe and type on it.
+  The task's app is already installed and launched, and your per-learner data is
+  already planted on it (prefs in the app sandbox, log lines, backups, the app's
+  own traffic).
+- **Terminal**: a shell with adb, frida, jadx, apktool, apksigner, sqlite3 and
+  openssl, wired to that device, opening in a folder with your files for the task.
+- **Proxy**: the device is routed through it. HTTP history, Intercept (hold, edit,
+  forward or drop), and Repeater.
+
+See [`docs/lab.md`](docs/lab.md) for how it works and how to author a task's lab.
 
 ### Hosted, for multiple users
 

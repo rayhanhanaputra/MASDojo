@@ -1,9 +1,10 @@
 """Seeded challenge for 001 — Find the Hardcoded API Secret.
 
-Each learner downloads their own copy of the app (MASDojo-yours.apk) in which the
-hardcoded API key is unique to them; the platform patches it into the dex at
-download time. The key is in no text file, and a key decompiled from anyone
-else's copy (or from the shared MASDojo.apk / the public repo) never passes.
+Each learner gets their own copy of the app (MASDojo-yours.apk, written into
+their lab workspace) in which the hardcoded API key is unique to them; the
+platform patches it into the dex when the copy is built. The key is in no text
+file, and a key decompiled from anyone else's copy (or from the shared
+MASDojo.apk / the public repo) never passes.
 """
 
 from __future__ import annotations
@@ -19,12 +20,12 @@ def generate(seed: str) -> dict[str, Any]:
     rng = random.Random(seed)
     key = "msd_live_sk_" + "".join(rng.choice("0123456789abcdef") for _ in range(32))
     note = (
-        "Your target for this task is MASDojo-yours.apk (listed below): your own\n"
-        "copy of the app, with an API key that is unique to you. Decompile THAT file\n"
-        "(jadx / apktool). Keys from anyone else's copy, or from the shared\n"
-        "MASDojo.apk, will not pass.\n\n"
-        "This copy is for static analysis only (it is not re-signed); install the\n"
-        "regular MASDojo.apk from the skill map if you want it on the emulator.\n"
+        "Your target for this task is MASDojo-yours.apk (in this workspace): your\n"
+        "own copy of VaultBank, with an API key that is unique to you. Decompile THAT\n"
+        "file (jadx / apktool). The VaultBank installed on the lab device is the\n"
+        "shared build: pull it to compare, but its key (and anyone else's) will not\n"
+        "pass.\n\n"
+        "MASDojo-yours.apk is for static analysis only (it is not re-signed).\n"
     )
     return {
         "answer": key,

@@ -7,6 +7,11 @@ import type {
   Provider,
   InstanceConfig,
   LabSessionAdminView,
+  LabMission,
+  LabSession,
+  LabStatus,
+  ProxyFlow,
+  ProxyFlowSummary,
   ProfileStats,
   Role,
   RosterEntry,
@@ -75,6 +80,8 @@ export const api = {
     form.append("file", file);
     return uploadForm<Submission>(`/submissions/${encodeURIComponent(taskId)}/apk`, form);
   },
+  submitApkFromLab: (taskId: string, path: string) =>
+    request<Submission>(`/submissions/${taskId}/apk-from-lab`, { method: "POST", body: { path } }),
   getSubmission: (id: number) => request<Submission>(`/submissions/${id}`),
   listSubmissions: (taskId?: string) =>
     request<Submission[]>(`/submissions${taskId ? `?task_id=${taskId}` : ""}`),
@@ -119,16 +126,35 @@ export const api = {
   roster: () => request<RosterEntry[]>("/stats/roster"),
 
   // interactive lab playground
-  labStartSession: (task_id: string) =>
-    request<{
-      id: number;
-      task_id: string;
-      status: string;
-      device_serial: string | null;
-      expires_at: string;
-      stream_url: string | null;
-    }>("/lab/sessions", { method: "POST", body: { task_id } }),
+  labStartSession: (task_id: string, prepare = false) =>
+    request<LabSession>("/lab/sessions", { method: "POST", body: { task_id, prepare } }),
   labEndSession: () => request<void>("/lab/sessions/current", { method: "DELETE" }),
+  labStatus: () => request<LabStatus>("/lab/sessions/current/status"),
+  labDevice: (action: "relaunch" | "reset" | "prepare") =>
+    request<unknown>(`/lab/device/${action}`, { method: "POST" }),
+  labWorkspace: (path: string) =>
+    request<{ path: string; entries: { name: string; type: "dir" | "file" | "link"; size: number; mtime: number }[] }>(
+      `/lab/workspace?path=${encodeURIComponent(path)}`,
+    ),
+  labWorkspaceFile: async (path: string) =>
+    (await authedFetch(`/lab/workspace/file?path=${encodeURIComponent(path)}`)).blob(),
+  labSteps: (taskId: string) => request<LabMission>(`/lab/steps/${taskId}`),
+  proxyFlows: (after: number) =>
+    request<{ flows: ProxyFlowSummary[]; intercept: boolean; pending: number }>(
+      `/lab/proxy/flows?after=${after}`,
+    ),
+  proxyFlow: (id: number) => request<ProxyFlow>(`/lab/proxy/flows/${id}`),
+  proxyClear: () => request<void>("/lab/proxy/flows", { method: "DELETE" }),
+  proxyIntercept: () => request<{ on: boolean; pending: ProxyFlow[] }>("/lab/proxy/intercept"),
+  proxySetIntercept: (on: boolean) =>
+    request<{ on: boolean }>("/lab/proxy/intercept", { method: "PUT", body: { on } }),
+  proxyDecide: (id: number, action: "forward" | "drop", raw?: string) =>
+    request<{ ok: boolean }>(`/lab/proxy/pending/${id}`, {
+      method: "POST",
+      body: { action, raw: raw ?? null },
+    }),
+  proxyRepeat: (body: { raw: string; scheme: string; host: string; port: number }) =>
+    request<{ response: string; ms: number }>("/lab/proxy/repeat", { method: "POST", body }),
 
   // admin: system health + instance settings (mode, registration, lab, AI)
   adminSystemCheck: () => request<SystemCheckItem[]>("/admin/system"),

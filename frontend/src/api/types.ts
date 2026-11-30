@@ -276,3 +276,81 @@ export interface ProfileStats {
   modules: ModuleProgress[];
   tasks: TaskStat[];
 }
+
+// ── interactive lab workspace ─────────────────────────────────────────────
+
+export interface LabSession {
+  id: number;
+  task_id: string;
+  status: string;
+  device_serial: string | null;
+  expires_at: string;
+  stream_url: string | null;
+}
+
+export interface LabAgent {
+  ts: number;
+  serial: string;
+  device_online: boolean;
+  screen: "grpc" | "adb" | null;
+  width: number;
+  height: number;
+  proxy_port: number;
+  proxy_alive: boolean;
+}
+
+export interface LabStage {
+  key: string;
+  label: string;
+  state: "todo" | "running" | "done" | "error";
+  detail: string;
+}
+
+export interface LabStatus {
+  session: LabSession;
+  agent: LabAgent | null;
+  prep: { state: "queued" | "running" | "ready" | "error"; stages: LabStage[]; error: string | null } | null;
+  terminal: boolean;
+  workdir: string;
+}
+
+export interface LabStep {
+  title: string;
+  body: string;
+  tool: "device" | "terminal" | "proxy" | "files" | null;
+  cmd: string | null;
+  auto: boolean;
+  done: boolean;
+}
+
+export interface LabMission {
+  briefing: string;
+  steps: LabStep[];
+  solved: boolean;
+}
+
+export interface ProxyFlowSummary {
+  id: number;
+  ts: number;
+  source: "device" | "repeater";
+  method: string;
+  scheme: string;
+  host: string;
+  port: number;
+  path: string;
+  status: number | null;
+  state: "pending" | "intercepted" | "done" | "dropped" | "error" | "tunnel";
+  size: number | null;
+  duration_ms: number | null;
+  edited: boolean | null;
+}
+
+export interface ProxyFlow extends ProxyFlowSummary {
+  http_version: string;
+  req_headers: [string, string][];
+  req_body: string;
+  reason?: string;
+  resp_headers?: [string, string][];
+  resp_body?: string;
+  error?: string;
+}

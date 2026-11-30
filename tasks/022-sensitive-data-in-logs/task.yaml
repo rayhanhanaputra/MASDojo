@@ -11,9 +11,10 @@ difficulty: 2
 prereqs:
 - 000-apk-anatomy-recon
 objective: >
-  VaultBank's app is chatty in logcat. Somewhere in the noise, one request logs an
-  HTTP Authorization header it never should. Filter the log, find the leaked
-  credential, and decode it to recover the session token.
+  VaultBank's app is chatty in logcat. Somewhere in the noise, a debug HTTP
+  logger printed an Authorization header it never should have. Dump the device log
+  with `adb logcat -d`, filter it, find the leaked credential, and decode it to
+  recover the session token.
 success_type: flag
 submission_schema:
   flag: string

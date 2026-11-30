@@ -1,5 +1,5 @@
 # MASDojo convenience targets. See docs/deploy-kvm.md for the full KVM deploy.
-.PHONY: help env apps up up-core runner-dryrun down logs ps test test-backend test-runner clean
+.PHONY: help env apps up up-core runner-dryrun runner-host lab-host demo-reset down logs ps test test-backend test-runner clean
 
 ANDROID_BUILD_IMAGE ?= mingc/android-build-box:latest
 
@@ -27,10 +27,9 @@ solo: env ## Run for a single local participant: no login, straight to the curri
 	@if grep -q '^SOLO_MODE=' .env; then sed -i.bak 's|^SOLO_MODE=.*|SOLO_MODE=true|' .env && rm -f .env.bak; else echo 'SOLO_MODE=true' >> .env; fi
 	@grep -qE '^INSTALL_SALT=.+' .env || (echo "INSTALL_SALT=$$(openssl rand -hex 16)" >> .env && sed -i.bak '/^INSTALL_SALT=$$/d' .env && rm -f .env.bak)
 	@test -f apps/vaultbank/MASDojo.apk || (echo ">> building the target APK once for the reverse-engineering tasks (uses Docker)..." && $(MAKE) apps)
-	docker compose up --build -d db redis backend frontend vulnapi
+	docker compose --profile lab up --build -d db redis backend frontend vulnapi lab
 	@echo "MASDojo (solo) is up -> http://localhost:5173  (no login; Lab 3 API -> http://localhost:8091)"
-	@echo "Download the target app (MASDojo.apk) from any RE/static task page, then decompile it with jadx."
-	@echo "For live Frida/RASP grading, run the runner on your host against a local AVD (see docs)."
+	@echo "Next, on this host: make avd-up, then make runner-host and make lab-host (two terminals)."
 
 runner-dryrun: ## Start a no-emulator grader (grades flag/static_assert tasks; macOS-friendly)
 	docker compose --profile dryrun up --build -d runner-dryrun
@@ -52,6 +51,20 @@ runner-host: ## Run the grader on THIS host in attach mode against the local AVD
 		ARTIFACTS_DIR="$(CURDIR)/runner/artifacts" \
 		INSTALL_SALT="$$(grep -E '^INSTALL_SALT=' ../.env | cut -d= -f2-)" \
 		python -m runner.worker
+
+lab-host: ## Run the lab agent on THIS host: live device screen, input and the lab proxy in the browser
+	cd runner && REDIS_URL="redis://localhost:6379/0" \
+		TASKS_ROOT="$(CURDIR)/tasks" \
+		INSTALL_SALT="$$(grep -E '^INSTALL_SALT=' ../.env | cut -d= -f2-)" \
+		GRPC_VERBOSITY=ERROR \
+		python -m runner.lab.agent
+
+demo-reset: ## Wipe all progress + lab state for a clean demo (keeps tasks, keys, settings)
+	docker compose exec -T db psql -U masdojo -q -c "delete from submissions; delete from progress; delete from hint_usage; delete from lab_sessions;"
+	docker compose exec -T redis sh -c 'for p in "masdojo:lab:flow*" "masdojo:lab:termout:*" "masdojo:lab:prep:*" "masdojo:lab:sink" "masdojo:lab:intercept" "masdojo:lab:pending" "masdojo:lab:decision:*" "masdojo:lab:active" "masdojo:lab:screen:last"; do redis-cli --scan --pattern "$$p" | while read k; do redis-cli del "$$k" >/dev/null; done; done'
+	-docker compose exec -T lab sh -c 'rm -rf /work/* /tmp/.bash_history_lab'
+	-adb -s $${EMULATOR_SERIAL:-emulator-5554} shell 'pm clear org.masdojo.vaultbank; pm clear org.masdojo.pulse; rm -f /sdcard/Download/vaultbank.ab; settings put global http_proxy :0; input keyevent 3' >/dev/null
+	@echo "clean: no progress, no lab sessions, fresh apps. Reload the browser."
 
 down: ## Stop the stack
 	docker compose down

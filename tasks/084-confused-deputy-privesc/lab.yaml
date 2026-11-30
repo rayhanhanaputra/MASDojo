@@ -1,0 +1,38 @@
+briefing: >
+  VaultBank ships a "privilege helper" broadcast receiver that mints an elevation
+  grant. If it is exported with no permission and never checks who called it, any
+  low-privileged caller can make the app do its privileged work for them: a
+  confused deputy. Be that caller and obtain **your** grant.
+steps:
+  - title: Pull the installed APK
+    body: >
+      Ask the package manager where VaultBank's APK lives, then pull it into your
+      workspace.
+    tool: terminal
+    cmd: 'adb pull "$(adb shell pm path org.masdojo.vaultbank | head -1 | cut -d: -f2)" vaultbank.apk'
+  - title: Find the unguarded receiver
+    body: >
+      Decode the APK and read the `<receiver>` entries. Note the exported one, its
+      intent-filter action, and that there is no `android:permission`.
+    tool: terminal
+    cmd: apktool d -f -o vb vaultbank.apk && grep -n -A6 '<receiver' vb/AndroidManifest.xml
+  - title: See what it hands back
+    body: >
+      Read the receiver's smali (or open the APK in jadx): which extra does it
+      read, and does it set result data for the caller? Nothing checks the
+      sender.
+    tool: terminal
+    cmd: grep -n -E 'const-string|setResultData|getStringExtra' vb/smali*/org/masdojo/vaultbank/GrantReceiver.smali
+  - title: Send the broadcast as a low-privileged caller
+    body: >
+      `am broadcast` sends an ordered broadcast and prints the final result
+      data. Target the component with `-n` (Android 14 won't deliver implicit
+      broadcasts to manifest receivers).
+    tool: terminal
+    cmd: adb shell am broadcast -a org.masdojo.vaultbank.action.ELEVATE --es requester attacker -n org.masdojo.vaultbank/.GrantReceiver
+    check: {type: terminal, answer: true}
+  - title: Submit the grant
+    body: >
+      Submit the `FLAG{…}` from `data="…"` in the broadcast result. It is seeded
+      for you.
+    check: {type: solved}

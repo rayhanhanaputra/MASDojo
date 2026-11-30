@@ -126,3 +126,21 @@ def test_no_value_graded_answer_is_committed():
             if any(k in data for k in ("value", "flag", "secret", "device_token")):
                 leaks.append(pkg.name)
     assert not leaks, f"answer keys committed for value-graded tasks: {leaks}"
+
+
+def test_lab_missions_are_well_formed():
+    """Every lab.yaml parses, has steps with titles, valid tools/checks, and ends in a solved check."""
+    import yaml
+
+    tools = {"device", "terminal", "proxy", "files"}
+    checks = {"proxy", "foreground", "frida", "terminal", "solved"}
+    for lab in sorted(TASKS.glob("*/lab.yaml")):
+        doc = yaml.safe_load(lab.read_text())
+        steps = doc.get("steps") or []
+        assert len(steps) >= 3, f"{lab}: needs at least 3 steps"
+        for s in steps:
+            assert s.get("title"), f"{lab}: step without a title"
+            assert s.get("tool") in tools | {None}, f"{lab}: bad tool {s.get('tool')}"
+            if s.get("check"):
+                assert s["check"].get("type") in checks, f"{lab}: bad check {s['check']}"
+        assert (steps[-1].get("check") or {}).get("type") == "solved", f"{lab}: last step must be the submission"

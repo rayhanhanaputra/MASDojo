@@ -1,0 +1,36 @@
+briefing: >
+  VaultBank talks to its API as soon as it starts, and the phone is routed through
+  your intercepting proxy. Most of that traffic rides HTTPS, so all you see is a
+  TLS tunnel. One endpoint is served over plain HTTP, and it carries a credential.
+  Find it on the wire and recover **your** credential.
+steps:
+  - title: Launch VaultBank behind the proxy
+    body: >
+      VaultBank is open on the device and fired its startup requests through the
+      lab proxy. Missed them? Hit **Relaunch app** and they are sent again.
+    tool: device
+    check: {type: foreground, package: org.masdojo.vaultbank}
+  - title: Open HTTP history and filter on the API host
+    body: >
+      Open **proxy → HTTP history** and filter on `vaultbank`. HTTPS requests only
+      show up as `CONNECT host:443` tunnels: the proxy can't read inside them
+      without a trusted CA. Anything else is readable as-is.
+    tool: proxy
+  - title: Spot the cleartext request
+    body: >
+      Which request is not a tunnel? Select it and read the method, path and body.
+      A credential sent over plain HTTP is readable by anyone on the network path
+      (MASVS-NETWORK-1).
+    tool: proxy
+    check: {type: proxy, host: 'api\.vaultbank\.example', path: '^/v1/login'}
+  - title: Decode the credential
+    body: >
+      The `password` field is not the plaintext: it is base64 (`A-Za-z0-9+/`,
+      `=` padding). Encoding is not protection. Decode it in the terminal:
+      `echo '<value>' | base64 -d; echo`
+    tool: terminal
+    check: {type: terminal, answer: true}
+  - title: Submit the credential
+    body: >
+      Submit the decoded `cred_…` value. It is seeded for you.
+    check: {type: solved}

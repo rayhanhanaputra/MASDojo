@@ -1,0 +1,47 @@
+briefing: >
+  Before any real work, prove your lab is wired up end to end: the terminal reaches
+  the device over adb, frida-server answers, and the phone's traffic flows through
+  your intercepting proxy. When the lab launched, the device sent a readiness probe
+  carrying **your** token. You only see it if all three work.
+steps:
+  - title: adb sees the device, as root
+    body: >
+      `adb devices -l` lists the emulator. `adb shell id` should say `uid=0(root)`:
+      in this lab you have a rooted Android 14 device, which is what lets you read
+      app sandboxes later.
+    tool: terminal
+    cmd: adb devices -l && adb shell id && adb shell getprop ro.build.version.release
+    check: {type: terminal, output: 'uid=0\(root\)'}
+  - title: frida-server answers
+    body: >
+      `frida-ps -U` asks frida-server on the device for its process list. If you
+      see processes (VaultBank among them), dynamic instrumentation is ready.
+    tool: terminal
+    cmd: frida-ps -U | grep -iE 'vaultbank|PID'
+    check: {type: frida}
+  - title: The phone uses your proxy
+    body: >
+      The device's global HTTP proxy points at the lab proxy (`10.0.2.2` is how
+      the emulator reaches your host).
+    tool: terminal
+    cmd: adb shell settings get global http_proxy
+    check: {type: terminal, output: '10\.0\.2\.2:8082'}
+  - title: Read the lab doctor's breadcrumb in logcat
+    body: >
+      The device logged where it sent the readiness probe. `-d` dumps the log
+      and exits; `-s TAG` keeps only one tag.
+    tool: terminal
+    cmd: adb logcat -d -s MASDojo-Doctor
+  - title: Find the probe in HTTP history
+    body: >
+      Open **proxy → HTTP history** and select the request to
+      `health.masdojo.test`. Read its headers. (Missed it? Hit **Relaunch app**
+      and it is sent again.)
+    tool: proxy
+    check: {type: proxy, host: 'health\.masdojo\.test'}
+  - title: Decode and submit the token
+    body: >
+      The token is base64. Decode it in the terminal
+      (`echo '<value>' | base64 -d`) and submit the result.
+    tool: terminal
+    check: {type: solved}

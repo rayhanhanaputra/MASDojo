@@ -1,5 +1,5 @@
-**Full solution.** The provided manifest shows the activity is exported with a `vaultbank://secret` deep link and no caller check, so it could be reached without auth (the deep link is illustrative - you analyse the files, you don't launch it). The decompiled activity XOR-decodes `ENC` with `XOR_KEY` and shows the result. Decode it yourself from your files:
-```python
-print(bytes(b ^ key for b in bytes.fromhex(ENC)).decode())
+**Full solution.** `AdminActivity` is exported with a `vaultbank://admin` deep link and no auth or caller check, so any app (or the shell) can open it, skipping login:
+```bash
+adb shell am start -W -a android.intent.action.VIEW -d vaultbank://admin
 ```
-Submit the `FLAG{...}`. Seeded per learner.
+The admin console shows your `FLAG{exp0rt3d_r34ch3d_...}` on screen. Submit it. Seeded per learner. Fix: don't export internal screens; if a deep link is needed, re-check the session in `onCreate` and treat intent data as untrusted.

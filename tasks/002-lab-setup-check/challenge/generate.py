@@ -1,7 +1,11 @@
 """Seeded challenge generator for 002 — Lab Setup Check.
 
-The healthcheck prints a per-learner readiness token (base64). The decoded value
-never appears in the served file, and differs per learner, so it can't be shared.
+The readiness token travels through the lab itself: on launch the device sends a
+"lab doctor" readiness probe to a stand-in host (health.masdojo.test) through the
+intercepting proxy, carrying the per-learner token base64-encoded in a header
+(`device.traffic`), and logs a breadcrumb saying where it went (`device.logcat`).
+So the learner only gets the token if adb, the device and the proxy all work.
+The decoded value never appears anywhere, and differs per learner.
 """
 
 from __future__ import annotations
@@ -15,19 +19,26 @@ def generate(seed: str) -> dict[str, Any]:
     rng = random.Random(seed)
     token = "MASDOJO{l4b_r34dy_" + "".join(rng.choice("0123456789abcdef") for _ in range(12)) + "}"
     b64 = base64.b64encode(token.encode()).decode()
-    log = (
-        "MASDojo lab doctor — environment readiness check\n"
-        "==================================================\n"
-        "[check] adb server ................. ok   (emulator-5554   device)\n"
-        "[check] frida-server ............... ok   (16.x listening on 127.0.0.1:27042)\n"
-        "[check] jadx / apktool on PATH ..... ok\n"
-        "[check] proxy route ................ ok   (mitmproxy CA trusted; 10.0.2.2:8080 reachable)\n"
-        "[check] target install ............. ok   (org.masdojo.vaultbank installed)\n"
+    probe = (
+        "GET /v1/ready?probe=lab-doctor HTTP/1.1\n"
+        "Host: health.masdojo.test\n"
+        "User-Agent: masdojo-lab-doctor/1.0 (Android 14)\n"
+        "Accept: application/json\n"
+        f"X-Readiness-Token: {b64}\n"
         "\n"
-        "All checks green. Your lab is ready.\n"
-        "\n"
-        f"readiness token (base64): {b64}\n"
-        "\n"
-        "(decode the token above and submit the decoded value to confirm your setup.)\n"
     )
-    return {"answer": token, "files": {"setup_check.log": log}}
+    return {
+        "answer": token,
+        "files": {},
+        "device": {
+            "logcat": [
+                {"tag": "MASDojo-Doctor", "prio": "I", "msg": "adb ok, root shell ok, target app installed"},
+                {"tag": "MASDojo-Doctor", "prio": "I",
+                 "msg": "readiness probe sent to http://health.masdojo.test/v1/ready via the lab proxy "
+                        "(token in the X-Readiness-Token header, base64)"},
+            ],
+            "traffic": [
+                {"raw": probe, "response": {"status": 200, "body": {"status": "ready", "checks": "green"}}},
+            ],
+        },
+    }

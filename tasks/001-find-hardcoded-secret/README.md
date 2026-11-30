@@ -8,8 +8,8 @@ The all-in-one target `apps/vaultbank` hardcodes an API key
 it and lift the key.
 
 ## Per-learner target
-Each learner downloads **their own** `MASDojo-yours.apk` from the task's challenge
-files. The backend builds it on the fly from `apps/vaultbank/MASDojo.apk`
+Each learner gets **their own** `MASDojo-yours.apk` in their lab workspace (also
+a challenge file). The backend builds it on the fly from `apps/vaultbank/MASDojo.apk`
 (`backend/app/services/personal_apk.py`): the shipped key string in the dex is
 replaced with one derived from the learner's seed (same length), and the dex
 header's SHA-1 signature and Adler-32 checksum are recomputed, so jadx/apktool

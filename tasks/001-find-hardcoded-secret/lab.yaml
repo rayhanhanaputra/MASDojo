@@ -1,0 +1,40 @@
+briefing: >
+  VaultBank talks to its backend with an API key the developers compiled into the
+  app. Anything compiled into an APK ships to every phone. Your workspace holds
+  **your** copy of the app, `MASDojo-yours.apk`, whose key is unique to you.
+  Decompile it in the terminal and pull the key out.
+steps:
+  - title: Locate the installed app
+    body: >
+      VaultBank is running on the device. Ask the package manager where its APK
+      lives: this is how you'd grab any app off a test phone.
+    tool: terminal
+    cmd: adb shell pm path org.masdojo.vaultbank
+    check: {type: foreground, package: org.masdojo.vaultbank}
+  - title: Pull it and compare with your copy
+    body: >
+      Pull the installed (shared) build and look at both zips. Same structure:
+      `classes.dex` holds the compiled code. The installed build has the
+      shared key; only your copy's key will be accepted.
+    tool: terminal
+    cmd: >-
+      adb pull "$(adb shell pm path org.masdojo.vaultbank | cut -d: -f2 | tr -d '\r')" installed.apk && unzip -l installed.apk | grep dex && unzip -l MASDojo-yours.apk | grep dex
+  - title: Decompile your copy with jadx
+    body: >
+      jadx turns dex bytecode back into readable Java. It takes a minute.
+      The app's own code is under `sources/org/masdojo/vaultbank/`.
+    tool: terminal
+    cmd: jadx -d yours_src MASDojo-yours.apk && ls yours_src/sources/org/masdojo/vaultbank/
+  - title: Hunt for the key
+    body: >
+      Secrets usually sit in `BuildConfig` constants or wherever the app builds
+      its `Authorization` header. Grep the decompiled source for API key,
+      secret and bearer patterns, then read the class that uses it.
+    tool: terminal
+    cmd: grep -rniE 'api_?key|secret|bearer' yours_src/sources/org/masdojo/vaultbank/ | head -20
+    check: {type: terminal, answer: true}
+  - title: Submit the key
+    body: >
+      Submit the full key, prefix included, from **your** copy. A key from the
+      installed build or someone else's copy will not pass.
+    check: {type: solved}

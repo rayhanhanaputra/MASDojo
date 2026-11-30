@@ -1,0 +1,51 @@
+briefing: >
+  First contact with a target. VaultBank is installed on the lab device, and the
+  client also handed you the decoded resources of its internal **Recon** build
+  (they're in your workspace). Do what you'd do on any engagement: get the APK off
+  the phone, decode it, map its attack surface, then go through the Recon build's
+  resources. A leftover debug secret is hiding in there, base64-encoded.
+steps:
+  - title: Find the app on the device
+    body: >
+      VaultBank is on screen. Every installed APK lives under `/data/app/`.
+      List third-party packages, then ask the package manager where VaultBank's
+      `base.apk` is.
+    tool: terminal
+    cmd: adb shell pm list packages -3 && adb shell pm path org.masdojo.vaultbank
+    check: {type: foreground, package: org.masdojo.vaultbank}
+  - title: Pull the APK into your workspace
+    body: >
+      `adb pull` copies a file off the device. An APK is just a zip: list what's
+      inside (`classes*.dex`, `resources.arsc`, `res/`, `META-INF/` signature,
+      a binary `AndroidManifest.xml`).
+    tool: terminal
+    cmd: >-
+      adb pull "$(adb shell pm path org.masdojo.vaultbank | cut -d: -f2 | tr -d '\r')" vaultbank.apk && unzip -l vaultbank.apk | head -30
+  - title: Decode it with apktool and map the attack surface
+    body: >
+      The manifest inside the APK is binary XML. `apktool d` turns it (and the
+      resources) back into text. Note what's exported, which permissions it asks
+      for, and whether `allowBackup` / `debuggable` are set: each is a lead for a
+      later module.
+    tool: terminal
+    cmd: apktool d -f vaultbank.apk -o vaultbank && grep -nE 'uses-permission|exported="true"|allowBackup|debuggable|<data ' vaultbank/AndroidManifest.xml
+  - title: Confirm what the device actually sees
+    body: >
+      `dumpsys package` shows the installed app's real flags, version and
+      declared activities, a quick runtime cross-check of what you read
+      statically.
+    tool: terminal
+    cmd: adb shell dumpsys package org.masdojo.vaultbank | grep -E 'versionName|flags=|targetSdk' | head
+  - title: Sweep the Recon build's resources
+    body: >
+      Your workspace holds the Recon build's decoded `AndroidManifest.xml` and
+      `res/values/strings.xml`. Read the manifest the same way, then list every
+      string resource. Most read like UI text; one is a blob with a base64 look
+      (mixed case, maybe `=` padding). Decode that one with `base64 -d`.
+    tool: terminal
+    cmd: cat AndroidManifest.xml && grep -n '<string ' res/values/strings.xml
+  - title: Submit the decoded secret
+    body: >
+      Submit the decoded `FLAG{...}`. It's seeded for you, so a value from
+      anyone else won't pass.
+    check: {type: solved}

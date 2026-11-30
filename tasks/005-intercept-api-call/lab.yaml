@@ -1,0 +1,47 @@
+briefing: >
+  Pulse is a fitness tracker. It enrolls the phone with a code, gets a device
+  token back from its server, and then sends a telemetry heartbeat with that
+  token over plain HTTP. The lab has already enrolled Pulse with **your** code,
+  and the phone is routed through your intercepting proxy. Your job is to
+  intercept the token on the wire.
+steps:
+  - title: Meet the target
+    body: >
+      Pulse is open on the device. Tap around: it shows your enrollment code and
+      an "Enroll & sync" button. Nothing on screen shows the token. It only exists in
+      the traffic.
+    tool: device
+    check: {type: foreground, package: org.masdojo.pulse}
+  - title: Confirm the phone uses your proxy
+    body: >
+      The device's global HTTP proxy points at the lab proxy. `10.0.2.2` is how
+      the emulator reaches your host.
+    cmd: adb shell settings get global http_proxy
+    tool: terminal
+  - title: Find the enrollment call in HTTP history
+    body: >
+      Open **proxy → HTTP history**. Pulse sent `POST /api/v1/enroll` when it
+      started. Select it and read both sides: what the app sent, and what the
+      server answered.
+    tool: proxy
+    check: {type: proxy, method: POST, path: "^/api/v1/enroll"}
+  - title: Catch the heartbeat live with Intercept
+    body: >
+      Turn **intercept on**, then press **Enroll & sync** in the app (or **Relaunch
+      app**). The telemetry request is held in the Intercept tab before it
+      leaves the phone. Read its body, then **Forward** it.
+    tool: proxy
+    check: {type: proxy, method: POST, path: "^/api/v1/telemetry", held: true}
+  - title: Prove the token is tied to the code
+    body: >
+      Send the enroll request to **Repeater**, change one character of the
+      `code=` value, and send it. The server issues a different token. Tokens
+      are derived from enrollment codes, so the token you saw is yours alone.
+    tool: proxy
+    check: {type: proxy, method: POST, path: "^/api/v1/enroll", source: repeater}
+  - title: Submit the device token
+    body: >
+      Submit the `device_token` you intercepted. The grader re-runs Pulse on the
+      device through mitmproxy, enrolled as you, and checks the value went over
+      the wire.
+    check: {type: solved}
