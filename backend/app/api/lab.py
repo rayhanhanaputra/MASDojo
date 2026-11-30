@@ -30,6 +30,7 @@ from app.api.deps import get_current_user, get_or_create_solo_user
 from app.core.config import settings
 from app.core.security import decode_access_token
 from app.core.seeds import derive_seed, generate_challenge
+from app.services.curriculum import chapter_for
 from app.db.session import get_db
 from app.models.submission import Submission
 from app.models.task import Task
@@ -212,19 +213,27 @@ def mission_steps(
         for x in doc["steps"]
     )
     probe = _probe() if (needs_probe and s is not None) else None
-    solved = (
-        db.query(Submission.id)
-        .filter(Submission.user_id == user.id, Submission.task_id == task_id, Submission.status == "passed")
-        .first()
-        is not None
+    passed = db.query(Submission.id).filter(
+        Submission.user_id == user.id, Submission.task_id == task_id, Submission.status == "passed"
     )
+    solved = passed.first() is not None  # ever (the header badge)
+    # The mission's last step only ticks for a pass in THIS lab session.
+    solved_now = (
+        s is not None
+        and s.task_id == task_id
+        and passed.filter(Submission.created_at >= s.created_at).first() is not None
+    )
+    live = s is not None and s.task_id == task_id
     return {
+        "chapter": chapter_for(task_id),
         "briefing": doc["briefing"],
         "steps": lab_steps.evaluate(
             doc["steps"],
             since,
-            solved,
+            solved_now,
             probe,
+            touched=live and lab_bridge.touched(s.id),
+            viewed=lab_bridge.viewed(s.id) if live else set(),
             terminal=(lambda: lab_bridge.terminal_text(s.id)) if s is not None and s.task_id == task_id else None,
             answer=lambda: _learner_answer(user.id, task_id),
         ),
@@ -304,10 +313,11 @@ def proxy_flow(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> dict:
-    _require_session(db, user)
+    sess = _require_session(db, user)
     f = lab_bridge.flow(flow_id)
     if f is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "flow not found")
+    lab_bridge.mark_viewed(sess.id, flow_id)
     return f
 
 
@@ -663,6 +673,7 @@ async def screen(
 
     async def read_input() -> None:
         sync_r = get_redis()
+        touched_marked = False
         while True:
             raw = await ws.receive_text()
             try:
@@ -682,6 +693,9 @@ async def screen(
             else:
                 clean["text"] = str(ev.get("text", ""))[:500]
             sync_r.rpush(lab_bridge.INPUT_Q, json.dumps(clean))
+            if not touched_marked:
+                lab_bridge.mark_touched(sess.id)
+                touched_marked = True
             sync_r.ltrim(lab_bridge.INPUT_Q, -200, -1)
 
     tasks = [asyncio.create_task(c()) for c in (keep_watching, read_frames, send_frames, read_input)]

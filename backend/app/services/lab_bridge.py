@@ -169,3 +169,28 @@ def record_terminal(session_id: int, chunk: str) -> None:
 
 def terminal_text(session_id: int) -> str:
     return get_redis().get(TERM_OUT.format(session=session_id)) or ""
+
+
+# ── what the learner actually did in this lab session ───────────────────────
+
+TOUCHED = "masdojo:lab:touched:{session}"  # the learner used the device screen
+VIEWED = "masdojo:lab:viewed:{session}"  # flow ids the learner opened in History
+
+
+def mark_touched(session_id: int) -> None:
+    get_redis().set(TOUCHED.format(session=session_id), "1", ex=6 * 3600)
+
+
+def touched(session_id: int) -> bool:
+    return bool(get_redis().exists(TOUCHED.format(session=session_id)))
+
+
+def mark_viewed(session_id: int, flow_id: int) -> None:
+    r = get_redis()
+    key = VIEWED.format(session=session_id)
+    r.sadd(key, str(flow_id))
+    r.expire(key, 6 * 3600)
+
+
+def viewed(session_id: int) -> set[int]:
+    return {int(x) for x in get_redis().smembers(VIEWED.format(session=session_id))}

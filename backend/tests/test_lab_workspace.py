@@ -21,12 +21,15 @@ def flows(monkeypatch):
     return data
 
 
-def test_proxy_check_matches_after_session_start(flows):
+def test_proxy_check_needs_the_learner_to_open_the_request(flows):
     steps = [{"title": "s", "check": {"type": "proxy", "method": "POST", "path": "^/api/v1/enroll"}}]
-    flows.append(_flow(ts=50.0))
+    flows.append(_flow(id=1, ts=50.0))
+    flows.append(_flow(id=2, ts=70.0))
+    # The app sent it on its own: not the learner's doing yet.
     assert lab_steps.evaluate(steps, since=60.0, solved=False, probe=None)[0]["done"] is False
-    flows.append(_flow(ts=70.0))
-    assert lab_steps.evaluate(steps, since=60.0, solved=False, probe=None)[0]["done"] is True
+    # Opening a request from before the session doesn't count either.
+    assert lab_steps.evaluate(steps, 60.0, False, None, viewed={1})[0]["done"] is False
+    assert lab_steps.evaluate(steps, 60.0, False, None, viewed={2})[0]["done"] is True
 
 
 def test_proxy_check_source_and_held(flows):
@@ -53,8 +56,12 @@ def test_device_and_solved_checks():
         {"title": "c", "check": {"type": "solved"}},
         {"title": "d", "tool": "nonsense"},
     ]
-    out = lab_steps.evaluate(steps, 0, True, {"foreground": "org.masdojo.pulse", "frida": False})
-    assert [s["done"] for s in out] == [True, False, True, False]
+    probe = {"foreground": "org.masdojo.pulse", "frida": True}
+    # Fresh lab: the lab launched the app and frida-server runs, but the learner did nothing.
+    out = lab_steps.evaluate(steps, 0, False, probe)
+    assert [s["done"] for s in out] == [False, False, False, False]
+    out = lab_steps.evaluate(steps, 0, True, probe, terminal=lambda: "  PID  Name\n 4242  VaultBank", touched=True)
+    assert [s["done"] for s in out] == [True, True, True, False]
     assert out[3]["tool"] is None and out[3]["auto"] is False
 
 
@@ -100,3 +107,13 @@ def test_terminal_strips_ansi(monkeypatch):
     monkeypatch.setattr(lab_bridge, "get_redis", lambda: R())
     lab_bridge.record_terminal(7, "\x1b[38;5;48m$\x1b[0m cred_\x1b[1mX\x1b[0m\r\n")
     assert lab_bridge.terminal_text(7) == "$ cred_X\n"
+
+
+def test_command_steps_tick_on_their_output():
+    steps = [{"title": "pull", "cmd": "adb pull $(adb shell pm path org.x | cut -d: -f2) app.apk"}]
+    assert lab_steps.evaluate(steps, 0, False, None, terminal=lambda: "")[0] == {
+        "title": "pull", "body": "", "tool": None, "cmd": steps[0]["cmd"], "auto": True, "done": False}
+    out = lab_steps.evaluate(steps, 0, False, None, terminal=lambda: "/data/app/base.apk: 1 file pulled. 9.1 MB/s")
+    assert out[0]["done"] is True
+    plain = [{"title": "think", "body": "no command"}]
+    assert lab_steps.evaluate(plain, 0, False, None)[0]["auto"] is False

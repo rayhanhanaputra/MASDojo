@@ -55,7 +55,23 @@ def _default_steps(task_id: str) -> dict | None:
     }
     submit = {"title": "Submit", "body": "Submit from the panel below; the grader verifies it on the device.",
               "check": {"type": "solved"}}
-    if kind == "network_assert":
+    if meta.get("domain") == "api-dynamic":
+        # The learner works the staging API straight from the terminal; no app
+        # traffic is generated for these tasks, so proxy steps would never tick.
+        steps = [
+            {"title": "Reach the staging API", "tool": "terminal",
+             "cmd": "curl -si http://localhost:8091/docs | head -5",
+             "body": "The staging API answers on `localhost:8091` from your terminal. Its interactive docs list every route.",
+             "check": {"type": "terminal", "output": r"HTTP/1\.[01] \d{3}"}},
+            {"title": "Map its routes", "tool": "terminal",
+             "cmd": "curl -s http://localhost:8091/openapi.json | jq '.paths | keys'",
+             "body": "Read the OpenAPI document and note which routes take an identity or a token.",
+             "check": {"type": "terminal", "output": r"\[\s*\"/"}},
+            {"title": "Test the objective and write it up", "tool": "terminal",
+             "body": "Work the objective with `curl`. Keep the requests and responses that prove the finding."},
+            submit,
+        ]
+    elif kind == "network_assert":
         steps = [
             on_device,
             {"title": "Find its requests in the proxy", "tool": "proxy",
@@ -143,6 +159,33 @@ def _flow_matches(chk: dict, f: dict, since: float) -> bool:
     )
 
 
+# Steps that give a command but no explicit check tick when the command's
+# characteristic output shows up in the learner's terminal.
+_CMD_OUTPUT = [
+    (re.compile(r"\badb\b.*\bpull\b"), r"\d+ files? pulled"),
+    (re.compile(r"\bapktool\s+(d|decode)\b"), r"I: (Baksmaling|Decoding|Copying|Loading resource)"),
+    (re.compile(r"\bapktool\s+(b|build)\b"), r"I: Built apk|I: Building apk"),
+    (re.compile(r"\bjadx\b"), r"INFO\s+-\s+done|processing \.\.\."),
+    (re.compile(r"\bpm path\b"), r"package:/"),
+    (re.compile(r"\bfrida-ps\b"), r"PID\s+Name"),
+    (re.compile(r"\bcontent query\b"), r"Row: \d"),
+    (re.compile(r"\bam start\b"), r"Starting: Intent"),
+    (re.compile(r"\bam broadcast\b"), r"Broadcast completed"),
+    (re.compile(r"http_proxy"), r"10\.0\.2\.2:\d+"),
+    (re.compile(r"\bzipalign\b"), r"Verification succes"),
+    (re.compile(r"\bdumpsys package\b"), r"versionName=|flags=\["),
+]
+
+
+def _implied_check(cmd: str | None) -> dict | None:
+    if not cmd:
+        return None
+    for rx, out in _CMD_OUTPUT:
+        if rx.search(cmd):
+            return {"type": "terminal", "output": out}
+    return None
+
+
 def evaluate(
     steps: list[dict],
     since: float,
@@ -150,11 +193,20 @@ def evaluate(
     probe: dict | None,
     terminal: Callable[[], str] | None = None,
     answer: Callable[[], str | None] | None = None,
+    touched: bool = False,
+    viewed: set[int] | None = None,
 ) -> list[dict]:
     """Return steps with `auto` (has a check) and `done` (check satisfied).
 
     `terminal` / `answer` are lazy: the transcript and the learner's seeded
-    answer are only fetched when a `terminal` check needs them."""
+    answer are only fetched when a `terminal` check needs them.
+
+    A step only ticks from something the LEARNER did in this lab session, never
+    from what the lab does on its own: the lab launches the app (so `foreground`
+    also needs the learner to have used the screen), frida-server is always up
+    (so `frida` needs frida output in their terminal), and the app sends its
+    startup traffic by itself (so a plain `proxy` match needs the learner to
+    have opened that request; repeater / held / edited are learner actions)."""
     flows: list[dict] | None = None
     cache: dict[str, str | None] = {}
 
@@ -170,18 +222,22 @@ def evaluate(
 
     out = []
     for s in steps:
-        chk = s.get("check") if isinstance(s.get("check"), dict) else None
+        chk = s.get("check") if isinstance(s.get("check"), dict) else _implied_check(s.get("cmd"))
         done = False
         if chk:
             kind = chk.get("type")
             if kind == "proxy":
                 if flows is None:
                     flows = lab_bridge.all_flows()
-                done = any(_flow_matches(chk, f, since) for f in flows)
+                learner_made = bool(chk.get("source") or chk.get("held") or chk.get("edited"))
+                done = any(
+                    _flow_matches(chk, f, since) and (learner_made or int(f.get("id", -1)) in (viewed or set()))
+                    for f in flows
+                )
             elif kind == "foreground" and probe:
-                done = probe.get("foreground") == chk.get("package")
-            elif kind == "frida" and probe:
-                done = bool(probe.get("frida"))
+                done = touched and probe.get("foreground") == chk.get("package")
+            elif kind == "frida":
+                done = bool(re.search(r"PID\s+Name", term()))
             elif kind == "solved":
                 done = solved
             elif kind == "terminal":
@@ -193,7 +249,7 @@ def evaluate(
                 if chk.get("answer"):
                     a = ans()
                     done = done and bool(a) and a in text
-                done = done or solved
+
         out.append(
             {
                 "title": str(s.get("title")),

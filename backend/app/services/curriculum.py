@@ -27,3 +27,22 @@ def load_curriculum() -> dict:
             if "id" in m
         ],
     }
+
+
+def chapter_for(task_id: str) -> dict | None:
+    """{number, name, story, beat} for the phase a task belongs to."""
+    path = Path(settings.tasks_dir) / "curriculum.yaml"
+    try:
+        doc = yaml.safe_load(path.read_text()) or {}
+    except (OSError, yaml.YAMLError):
+        return None
+    for m in doc.get("modules") or []:
+        if task_id in (m.get("tasks") or []):
+            beat = (m.get("beats") or {}).get(task_id, "")
+            return {
+                "number": str(m.get("id", "")),
+                "name": str(m.get("name", "")),
+                "story": " ".join(str(m.get("story", "")).split()),
+                "beat": " ".join(str(beat).split()),
+            }
+    return None

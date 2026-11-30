@@ -332,6 +332,7 @@ export interface LabStep {
 }
 
 export interface LabMission {
+  chapter: { number: string; name: string; story: string; beat: string } | null;
   briefing: string;
   steps: LabStep[];
   solved: boolean;

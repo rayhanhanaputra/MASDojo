@@ -157,6 +157,8 @@ def test_curriculum_yaml_is_the_source_of_order():
     prev = None
     for m in cur["modules"]:
         assert m.get("name") and m.get("story"), f"module {m['id']} needs a name and a story"
+        beats = m.get("beats") or {}
+        assert set(beats) == set(m["tasks"]), f"module {m['id']}: every task needs exactly one story beat"
         for i, tid in enumerate(m["tasks"], start=1):
             meta = yaml.safe_load((TASKS / tid / "task.yaml").read_text())
             assert str(meta["module"]) == m["id"], f"{tid}: module {meta['module']} != {m['id']}"

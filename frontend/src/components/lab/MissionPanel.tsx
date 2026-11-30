@@ -43,11 +43,7 @@ export function MissionPanel({
   }, [manual, storeKey]);
 
   const steps = mission?.steps ?? [];
-  const solved = !!mission?.solved;
-  const done = useMemo(
-    () => steps.map((s, i) => solved || s.done || (!s.auto && manual.has(i))),
-    [steps, manual, solved],
-  );
+  const done = useMemo(() => steps.map((s, i) => s.done || (!s.auto && manual.has(i))), [steps, manual]);
   const current = done.findIndex((d) => !d);
   const count = done.filter(Boolean).length;
   const expanded = open ?? (current === -1 ? null : current);
@@ -73,7 +69,7 @@ export function MissionPanel({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
-        <Briefing text={mission?.briefing || task.objective} />
+        <Briefing chapter={mission?.chapter ?? null} text={mission?.briefing || task.objective} />
 
         <ol className="space-y-0.5">
           {steps.map((s, i) => (
@@ -184,19 +180,33 @@ function StepCard({
   );
 }
 
-function Briefing({ text }: { text: string }) {
+function Briefing({ chapter, text }: { chapter: LabMission["chapter"]; text: string }) {
   const [open, setOpen] = useState(false);
-  const long = text.length > 220;
+  if (!chapter?.beat) {
+    const long = text.length > 220;
+    return (
+      <div className="mb-4 px-2">
+        <div className={long && !open ? "line-clamp-3" : ""}>
+          <RichText text={text} className="text-[13px] text-zinc-400" />
+        </div>
+        {long && (
+          <button className="mt-1 text-xs text-zinc-500 hover:text-zinc-200" onClick={() => setOpen((v) => !v)}>
+            {open ? "Show less" : "Show more"}
+          </button>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="mb-4 px-2">
-      <div className={long && !open ? "line-clamp-3" : ""}>
-        <RichText text={text} className="text-[13px] text-zinc-400" />
-      </div>
-      {long && (
-        <button className="mt-1 text-xs text-zinc-500 hover:text-zinc-200" onClick={() => setOpen((v) => !v)}>
-          {open ? "Show less" : "Show more"}
-        </button>
-      )}
+      <p className="text-xs text-phosphor/80">
+        Phase {chapter.number} · {chapter.name}
+      </p>
+      <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-200">{chapter.beat}</p>
+      <button className="mt-2 text-xs text-zinc-500 hover:text-zinc-200" onClick={() => setOpen((v) => !v)}>
+        {open ? "Hide the brief" : "Read the brief"}
+      </button>
+      {open && <RichText text={text} className="mt-2 text-[13px] text-zinc-400" />}
     </div>
   );
 }
