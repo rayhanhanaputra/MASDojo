@@ -8,11 +8,12 @@
     "class": "okhttp3.CertificatePinner",
     "method": "check",
     "must_contain": [
-      "implementation"
+      "implementation",
+      "overload"
     ],
     "unlock_marker": "MASDOJO_UNLOCK_PIN",
     "denied_marker": "MASDOJO_DENIED_PIN",
     "launch_uri": "vaultbank://rasplab"
   },
-  "note": "Behavioral grader: the gate runs in RaspLabActivity (vaultbank://rasplab). Baseline logs MASDOJO_DENIED_PIN; the learner's hook of okhttp3.CertificatePinner.check() must produce MASDOJO_UNLOCK_PIN:<flag>. Dry-run falls back to static validation."
+  "note": "Behavioral grader: the gate runs in RaspLabActivity (vaultbank://rasplab). Baseline logs MASDOJO_DENIED_PIN; the learner's hook of okhttp3.CertificatePinner.check() must produce MASDOJO_UNLOCK_PIN:<flag>. Dry-run falls back to static validation. check() is overloaded in OkHttp 4, so the hook must pick an overload (a bare .implementation throws in Frida and is rejected live); the static fallback requires it too."
 }

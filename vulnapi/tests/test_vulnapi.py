@@ -1,22 +1,35 @@
-"""The vulnerable API must be genuinely exploitable, and its flags must match the
-grader/expected.json of the tasks it backs (071 IDOR, 072 JWT alg:none)."""
+"""The vulnerable API must be genuinely exploitable per learner, and the flags it
+releases must equal what each task's seeded generator expects (071 IDOR, 072 JWT
+alg:none, 101 capstone) — the vulnapi <-> grader parity contract."""
 
 from __future__ import annotations
 
 import base64
+import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
+os.environ["INSTALL_SALT"] = "test-install-salt"
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from app import app  # noqa: E402
+import app as vulnapi  # noqa: E402
 
-client = TestClient(app)
+vulnapi.INSTALL_SALT = os.environ["INSTALL_SALT"]
+client = TestClient(vulnapi.app)
 TASKS = ROOT.parent / "tasks"
+
+
+def _gen(task_id: str, seed: str) -> dict:
+    spec = importlib.util.spec_from_file_location(task_id, TASKS / task_id / "challenge" / "generate.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.generate(seed), mod
 
 
 def _b64u(raw: bytes) -> str:
@@ -29,56 +42,79 @@ def _forge_alg_none(payload: dict) -> str:
     return f"{header}.{body}."  # empty signature
 
 
-def _token() -> str:
-    return client.post("/login", json={"username": "demo", "password": "demo"}).json()["access_token"]
+def _login(handle: str) -> dict:
+    tok = client.post("/login", json={"username": handle, "password": "x"}).json()["access_token"]
+    return {"Authorization": f"Bearer {tok}"}
 
 
-def _expected(task_id: str) -> str:
-    return json.loads((TASKS / task_id / "grader" / "expected.json").read_text())["value"]
+def test_idor_reads_another_users_order_with_this_learners_flag():
+    spec, mod = _gen("071-idor-backend", "learner-A")
+    handle = mod._handle("learner-A")
+    hdr = _login(handle)
+    own = mod._own_order(handle)
+    assert "FLAG" not in client.get(f"/orders/{own}", headers=hdr).text  # mundane
+    found = None
+    for oid in range(own - 5, own + 45):  # the learner's enumeration
+        r = client.get(f"/orders/{oid}", headers=hdr)
+        if r.status_code == 200 and r.json()["owner"] != handle:
+            found = r.json()["note"]
+    assert found == spec["answer"]
 
 
-def test_idor_reads_another_users_order():
-    tok = _token()
+def test_flags_differ_per_learner_and_per_install():
+    a, mod = _gen("072-broken-auth-token-forgery", "learner-A")
+    b, _ = _gen("072-broken-auth-token-forgery", "learner-B")
+    assert a["answer"] != b["answer"]
+    h = mod._handle("learner-A")
+    assert vulnapi.flag_for("072", h) != vulnapi.flag_for("072", h, salt="another-install")
+
+
+@pytest.mark.parametrize(
+    "task_id,path", [("072-broken-auth-token-forgery", "/admin/ledger"), ("101-full-chain", "/admin/vault")]
+)
+def test_admin_requires_forged_alg_none_token_as_yourself(task_id, path):
+    spec, mod = _gen(task_id, "learner-A")
+    handle = mod._handle("learner-A")
+    assert client.get(path, headers=_login(handle)).status_code == 403  # normal user
+    forged = {"Authorization": f"Bearer {_forge_alg_none({'sub': handle, 'role': 'admin'})}"}
+    resp = client.get(path, headers=forged)
+    assert resp.status_code == 200 and resp.json()["flag"] == spec["answer"]
+    # A forged admin token for a made-up principal gets nothing.
+    bogus = {"Authorization": f"Bearer {_forge_alg_none({'sub': 'u1001', 'role': 'admin'})}"}
+    assert client.get(path, headers=bogus).status_code == 403
+
+
+def test_jwt_in_the_brief_is_a_real_token_for_the_learner():
+    spec, mod = _gen("072-broken-auth-token-forgery", "learner-A")
+    tok = next(ln for ln in spec["files"]["jwt.txt"].splitlines() if ln.startswith("eyJ"))
     hdr = {"Authorization": f"Bearer {tok}"}
-
-    # The learner's own order is mundane...
-    own = client.get("/orders/1002", headers=hdr)
-    assert own.status_code == 200
-    assert "FLAG" not in own.text
-
-    # ...tampering with the id reveals another user's order + the flag.
-    idor = client.get("/orders/1337", headers=hdr)
-    assert idor.status_code == 200
-    assert idor.json()["note"] == _expected("071-idor-backend")
+    assert client.get("/admin/ledger", headers=hdr).status_code == 403  # valid, but role=user
 
 
-def test_admin_requires_forged_alg_none_token():
-    # A normal user token is rejected by /admin.
-    normal = {"Authorization": f"Bearer {_token()}"}
-    assert client.get("/admin/ledger", headers=normal).status_code == 403
-
-    # Forging an unsigned alg:none admin token gets in (the vulnerability).
-    forged = {"Authorization": f"Bearer {_forge_alg_none({'sub': 'u1001', 'role': 'admin'})}"}
-    resp = client.get("/admin/ledger", headers=forged)
-    assert resp.status_code == 200
-    assert resp.json()["flag"] == _expected("072-broken-auth-token-forgery")
-
-
-def test_capstone_vault_requires_forged_admin_token():
-    # Normal user -> 403; the capstone flag is released only to a forged admin.
-    assert client.get("/admin/vault", headers={"Authorization": f"Bearer {_token()}"}).status_code == 403
-    forged = {"Authorization": f"Bearer {_forge_alg_none({'sub': 'u1001', 'role': 'admin'})}"}
-    resp = client.get("/admin/vault", headers=forged)
-    assert resp.status_code == 200
-    assert resp.json()["flag"] == _expected("101-full-chain")
-
-
-def test_unauthenticated_is_rejected():
+def test_login_requires_a_lab_handle_and_auth_is_enforced():
+    assert client.post("/login", json={"username": "demo", "password": "demo"}).status_code == 401
     assert client.get("/orders/1337").status_code == 401
     assert client.get("/admin/ledger").status_code == 401
     assert client.get("/admin/vault").status_code == 401
+    bad = {"Authorization": "Bearer a.b.c"}
+    assert client.get("/admin/vault", headers=bad).status_code == 401
 
 
-def test_a_correctly_signed_but_non_admin_token_cannot_reach_admin():
-    # Signature verification still works on the normal path — only alg:none is the hole.
-    assert client.get("/admin/ledger", headers={"Authorization": f"Bearer {_token()}"}).status_code == 403
+def test_pulse_enrollment_token_parity_across_server_vulnapi_and_grader():
+    """005: the token the app is issued (by vulnapi, or the runner's bundled mock
+    backend) must equal what the grader expects for that learner."""
+    spec, _ = _gen("005-intercept-api-call", "learner-A")
+    code = spec["launch_extras"]["enroll"]
+    r = client.post("/api/v1/enroll", data={"code": code})
+    assert r.status_code == 200 and r.json()["device_token"] == spec["answer"]
+    assert client.post("/api/v1/enroll", data={"code": ""}).status_code == 400
+
+    srv_spec = importlib.util.spec_from_file_location(
+        "pulse_server", TASKS / "005-intercept-api-call" / "backend" / "server.py"
+    )
+    srv = importlib.util.module_from_spec(srv_spec)
+    srv_spec.loader.exec_module(srv)
+    assert srv.pulse_token(code) == spec["answer"]
+    other, _ = _gen("005-intercept-api-call", "learner-B")
+    assert other["answer"] != spec["answer"]
+    assert spec["answer"] not in json.dumps(spec["files"])

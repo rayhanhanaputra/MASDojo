@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from loguru import logger
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -32,6 +32,7 @@ from app.models.task import Task
 from app.models.user import User
 from app.schemas.submission import SubmissionPublic, SubmitRequest
 from app.services import instance_config
+from app.services import proof as proof_service
 from app.services.queue import enqueue_grading_job
 
 router = APIRouter(prefix="/submissions", tags=["submissions"])
@@ -195,6 +196,25 @@ def get_submission(
     if not submission or submission.user_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Submission not found")
     return submission
+
+
+@router.get("/{submission_id}/proof")
+def download_proof(
+    submission_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> JSONResponse:
+    """The signed, portable proof-of-technique for a finished submission."""
+    submission = db.get(Submission, submission_id)
+    if not submission or submission.user_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Submission not found")
+    if submission.status not in (STATUS_PASSED, STATUS_FAILED):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "A proof is available once grading has finished."
+        )
+    doc = proof_service.build_proof(db, submission)
+    name = f"masdojo-proof-{submission.task_id}-{submission.id}.json"
+    return JSONResponse(doc, headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 @router.get("/{submission_id}/stream-token")

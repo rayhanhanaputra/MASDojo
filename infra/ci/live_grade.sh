@@ -40,13 +40,30 @@ submit_and_wait() {
   echo "   ok: $task -> $status"
 }
 
-echo "==> 001 static_assert (PASS then FAIL)"
-submit_and_wait "001-find-hardcoded-secret" '{"value":"msd_live_sk_8f3c1d77a94b42e0b6c5e9f0a1d2c3b4"}' passed
-submit_and_wait "001-find-hardcoded-secret" '{"value":"msd_live_sk_wrong"}' failed
+# 001 and 005 are seeded per learner: derive THIS learner's answer the way the
+# runner does (user id + INSTALL_SALT from .env), and prove the old public
+# answers no longer pass.
+USER_ID="$(curl -fsS "$API/auth/me" -H "Authorization: Bearer $TOK" | jq_get "['id']")"
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+export INSTALL_SALT="${INSTALL_SALT:-$(grep -E '^INSTALL_SALT=' "$REPO/.env" | cut -d= -f2-)}"
+answer_for() {
+  python3 - "$REPO" "$USER_ID" "$1" <<'PY'
+import sys
+from pathlib import Path
+sys.path.insert(0, f"{sys.argv[1]}/runner")
+from runner.seeds import derive_seed, generate_challenge
+task = sys.argv[3]
+print(generate_challenge(Path(sys.argv[1]) / "tasks" / task, derive_seed(int(sys.argv[2]), task))["answer"])
+PY
+}
 
-echo "==> 005 network_assert (PASS then FAIL)"
-submit_and_wait "005-intercept-api-call" '{"value":"FLAG{n3tw0rk_1nt3rc3pt3d}"}' passed
-submit_and_wait "005-intercept-api-call" '{"value":"FLAG{wrong}"}' failed
+echo "==> 001 static_assert, seeded (own PASS, public key FAIL)"
+submit_and_wait "001-find-hardcoded-secret" "{\"value\":\"$(answer_for 001-find-hardcoded-secret)\"}" passed
+submit_and_wait "001-find-hardcoded-secret" '{"value":"msd_live_sk_8f3c1d77a94b42e0b6c5e9f0a1d2c3b4"}' failed
+
+echo "==> 005 network_assert, seeded (own PASS, old public token FAIL)"
+submit_and_wait "005-intercept-api-call" "{\"value\":\"$(answer_for 005-intercept-api-call)\"}" passed
+submit_and_wait "005-intercept-api-call" '{"value":"FLAG{n3tw0rk_1nt3rc3pt3d}"}' failed
 
 echo "==> 009 frida_assert (PASS then FAIL)"
 submit_and_wait "009-root-detection-bypass" "{\"script\":$(python3 -c "import json,sys;print(json.dumps('$FRIDA_BYPASS'))")}" passed

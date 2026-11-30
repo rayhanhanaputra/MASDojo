@@ -92,8 +92,14 @@ services:
     build:
       context: ./vulnapi
       dockerfile: Dockerfile
+    # Only the seeding salt (per-learner flags) — deliberately NOT env_file: this
+    # intentionally-vulnerable service must never see the backend's secrets.
+    environment:
+      INSTALL_SALT: ${INSTALL_SALT:-}
     ports:
       - "8091:8091"
+      # The Pulse app (task 005) talks to its API at <host>:8090.
+      - "8090:8091"
 
   # Requires a KVM-enabled host. Comment out if /dev/kvm is unavailable and run
   # the runner on bare metal instead (docs/architecture.md#runner-on-bare-metal).

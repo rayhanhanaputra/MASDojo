@@ -83,7 +83,10 @@ Two gotchas seen on Apple Silicon:
 - **Frida versions must match exactly.** The client (the host runner's
   `frida` and the lab container's `frida-tools`) and the device's
   `frida-server` must be the same version, or injection fails. `make avd-up`
-  pins a known server; if you install a newer client, push the matching
+  pushes frida-server 16.7.19 and the runner pins `frida==16.7.19`;
+  `make avd-check` fails loudly if they drift. The symptom of a mismatch is
+  sneaky: `frida-ps` still works, but spawning VaultBank hangs with "timed out
+  while waiting for app to launch". If you change one, push the matching
   `frida-server-<version>-android-arm64` to `/data/local/tmp/frida-server`.
 - **A native Postgres/Redis on the default port shadows the Docker one.** If you
   also run a local Postgres on `5432`, `localhost:5432` hits *it*, not the

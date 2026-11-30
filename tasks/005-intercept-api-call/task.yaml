@@ -8,10 +8,11 @@ mastg_refs: ["MASTG-TECH-0011"]
 difficulty: 3
 prereqs: ["000-apk-anatomy-recon"]
 objective: >
-  On startup the Pulse app phones home, sending a device token to its telemetry
-  endpoint. Stand up an intercepting proxy, capture that request, and submit the
-  device token you observed. The runner proxies the emulator through mitmproxy,
-  triggers the call, and verifies you captured the real value.
+  Pulse enrolls with your code (enrollment.txt), the server issues it a device
+  token, and the app phones home with that token over cleartext HTTP. Stand up an
+  intercepting proxy, capture the telemetry request, and submit the device token
+  you observed. It exists only on the wire and is unique to you. The runner
+  re-runs Pulse through mitmproxy, enrolled as you, and verifies the value.
 success_type: "network_assert"
 submission_schema:
   value: "string"   # the device_token observed in the intercepted request

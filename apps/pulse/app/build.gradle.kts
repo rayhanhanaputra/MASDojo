@@ -14,10 +14,10 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        // The telemetry endpoint and the token the app leaks over cleartext HTTP.
-        // 10.0.2.2 is the host loopback as seen from the Android emulator.
-        buildConfigField("String", "TELEMETRY_URL", "\"http://10.0.2.2:8090/api/v1/telemetry\"")
-        buildConfigField("String", "DEVICE_TOKEN", "\"FLAG{n3tw0rk_1nt3rc3pt3d}\"")
+        // The Pulse API (enrollment + telemetry), over cleartext HTTP. 10.0.2.2 is
+        // the host loopback as seen from the Android emulator. The device token is
+        // issued by the server per enrollment code; it is NOT baked into the APK.
+        buildConfigField("String", "API_BASE", "\"http://10.0.2.2:8090\"")
     }
 
     buildFeatures {

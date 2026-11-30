@@ -35,5 +35,20 @@ ok "AVD boot completed"
   || fail "frida-server is not running on the device"
 ok "frida-server running"
 
+# The host frida client must be the SAME version as the device frida-server, or
+# spawning some apps (VaultBank) hangs even though `frida-ps` works.
+WANT="${FRIDA_VERSION:-16.7.19}"
+SERVER_V="$("$ADB" -s "$SERIAL" shell /data/local/tmp/frida-server --version 2>/dev/null | tr -d '\r')"
+CLIENT_V="$(python -c 'import frida; print(frida.__version__)' 2>/dev/null || true)"
+[ "$SERVER_V" = "$WANT" ] || fail "device frida-server is ${SERVER_V:-unknown}, expected $WANT (re-run 'make avd-up')"
+ok "frida-server version $SERVER_V"
+if [ -z "$CLIENT_V" ]; then
+  echo "  ! python frida client not importable here (pip install -e 'runner[device]')"
+elif [ "$CLIENT_V" != "$SERVER_V" ]; then
+  fail "host frida client $CLIENT_V != device frida-server $SERVER_V (pip install frida==$SERVER_V)"
+else
+  ok "frida client matches ($CLIENT_V)"
+fi
+
 echo
 echo "Ready. Start grading:  make runner-host   (RUNNER_ATTACH=true)"

@@ -85,3 +85,44 @@ def test_prereq_dag_is_complete_and_acyclic():
         return False
 
     assert not any(visit(n) for n in graph if color[n] == WHITE), f"prereq cycle: {cycle}"
+
+
+# ── The talk's guarantees, enforced ──────────────────────────────────────────
+# "Every answer is per learner, and there is nothing to copy": any task graded
+# on a submitted VALUE must be seeded per learner, and the public repo must not
+# hold its answer. Technique tasks (frida_assert / patch_assert) are graded on
+# behaviour on the device, so a copied value can't pass them anyway.
+_VALUE_GRADED = {"flag", "static_assert", "network_assert"}
+
+
+def _implemented_tasks():
+    import yaml
+
+    root = Path(__file__).resolve().parents[2] / "tasks"
+    for y in sorted(root.glob("[0-9]*/task.yaml")):
+        meta = yaml.safe_load(y.read_text())
+        if meta.get("grader_status") == "implemented":
+            yield y.parent, meta
+
+
+def test_every_value_graded_task_is_seeded_per_learner():
+    unseeded = [
+        pkg.name
+        for pkg, meta in _implemented_tasks()
+        if meta["success_type"] in _VALUE_GRADED
+        and not (pkg / "challenge" / "generate.py").is_file()
+    ]
+    assert not unseeded, f"value-graded tasks without a per-learner seed: {unseeded}"
+
+
+def test_no_value_graded_answer_is_committed():
+    import json
+
+    leaks = []
+    for pkg, meta in _implemented_tasks():
+        exp = pkg / "grader" / "expected.json"
+        if meta["success_type"] in _VALUE_GRADED and exp.is_file():
+            data = json.loads(exp.read_text())
+            if any(k in data for k in ("value", "flag", "secret", "device_token")):
+                leaks.append(pkg.name)
+    assert not leaks, f"answer keys committed for value-graded tasks: {leaks}"

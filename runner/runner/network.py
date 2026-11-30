@@ -115,14 +115,38 @@ class MitmProxyRecorder:
                 str(self._port),
                 "--set",
                 "block_global=false",
+                # Apps call the emulator's host alias (10.0.2.2). mitmproxy runs
+                # ON the host (or in the runner container next to the bundled
+                # mock backend), where 10.0.2.2 is unroutable, so forward it to
+                # loopback or every upstream connect just times out.
+                "--map-remote",
+                "|//10.0.2.2:|//127.0.0.1:",
                 "-w",
                 str(self._flow_path),
             ],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
+        self._wait_listening()
         logger.info("mitmdump recording on :{} -> {}", self._port, self._flow_path)
         return self
+
+    def _wait_listening(self, timeout: float = 15.0) -> None:
+        """Block until mitmdump accepts connections, so the app isn't launched
+        into a proxy that isn't up yet (its request would be lost)."""
+        import socket
+        import time
+
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if self._proc is not None and self._proc.poll() is not None:
+                raise RuntimeError(f"mitmdump exited early (code {self._proc.returncode})")
+            try:
+                with socket.create_connection(("127.0.0.1", self._port), timeout=0.5):
+                    return
+            except OSError:
+                time.sleep(0.2)
+        logger.warning("mitmdump not accepting on :{} after {}s", self._port, timeout)
 
     def __exit__(self, *exc) -> None:
         if self._proc is not None:

@@ -35,7 +35,7 @@ RUN curl -fsSL "https://github.com/iBotPeaches/Apktool/releases/download/v${APKT
 # Frida CLI tooling (frida, frida-ps, frida-trace, ...). Pinned below 17: Frida
 # 17 dropped the built-in `Java` global, breaking classic `Java.perform(...)`
 # scripts — the API every lab task is written against.
-RUN pip3 install --no-cache-dir "frida<17" "frida-tools<13"
+RUN pip3 install --no-cache-dir "frida==16.7.19" "frida-tools<13"
 
 # Unprivileged user; /work is the learner's scratch space (per-user subdir made
 # by the terminal bridge on connect).

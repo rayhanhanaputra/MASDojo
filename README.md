@@ -46,24 +46,33 @@ pass or fail verdict.
 1. **Graders, not self assessment.** A task is done when its grader passes. Every
    verdict lists the checks it ran, so a pass is always explainable.
 2. **The emulator is the answer key.** Device backed tasks are verified on a real
-   Android emulator, so you cannot fake a result.
+   Android emulator, so you cannot fake a result. A Frida hook is graded by
+   running the app twice, baseline (must be locked) and hooked (must unlock), so a
+   pass is attributable to your script.
 3. **A live grading console.** For device backed tasks the runner streams every
    step of the pipeline (snapshot restore, `adb install`, Frida injection,
    mitmproxy capture, and each check) so the final verdict is traceable to what
    produced it.
-4. **Anti memorization challenges.** Many tasks are seeded per learner, so two
-   people get different secrets and sharing an answer does not help. The reward
-   flags are also obfuscated inside the APKs, so running `strings` over the binary
-   does not shortcut a challenge. You have to apply the technique.
-5. **An adaptive path.** Tasks form a prerequisite graph across twelve modules. A
+4. **Nothing to copy.** Every task graded on a submitted value is seeded per
+   learner: your files, your personal APK, your live-API flags, and your Pulse
+   device token all differ from everyone else's, and no answer is committed to
+   the repo (CI enforces both). Technique tasks are graded on behaviour on the
+   device, so a copied flag can't pass them either.
+5. **Signed, portable proof.** Every verdict can be downloaded as an Ed25519-signed
+   proof (checks plus the evidence bundle: baseline and hooked logcat, Frida
+   trace, timeline). Anyone can verify it offline with
+   `python infra/verify_proof.py proof.json --instance <url>`.
+6. **An adaptive path.** Tasks form a prerequisite graph across twelve modules. A
    pathway engine recommends your next task based on what you have mastered, how
    many hints you used, and how long you took.
-6. **An optional AI mentor (bring your own key).** Plug in your own Anthropic or
+7. **An optional AI mentor (bring your own key).** Plug in your own Anthropic or
    OpenAI key, or point it at any OpenAI compatible gateway, to unlock tiered
    Socratic hints, plain language explanations of a smali or Frida error, and a
-   remediation review after you pass. Keys are encrypted at rest and used only on
+   remediation review after you pass. It also plays adversary: "let the AI try"
+   has the model propose a solution that the grader judges live, so you watch an
+   unverified model answer fail (it never counts toward your progress). Keys are encrypted at rest and used only on
    the server, and the platform is fully functional without a key.
-7. **Defensive education only.** Every target app is an intentionally vulnerable
+8. **Defensive education only.** Every target app is an intentionally vulnerable
    training artifact authored in this repository. There is no real malware and no
    third party or copyrighted app.
 
@@ -181,10 +190,12 @@ The full mapping is in [`docs/masvs-coverage.md`](docs/masvs-coverage.md).
 | 11. Capstone | `capstone` | Cross MASVS |
 
 All 30 tasks ship a grader that verifies the technique was applied, not just that
-a flag matched. Most grade in dry run from committed artifacts (decoded resources,
-prefs and log and backup dumps, real encrypted blobs, captured traffic), so you do
-not need an emulator or an APK build to solve them. The reference tasks (`001`,
-`005`, `009`) additionally run on a live emulator.
+a flag matched. The 20 value-graded tasks are seeded per learner, solved from the
+files the platform generates for you (decoded resources, prefs, log and backup
+dumps, real ciphertext, your personal APK), by exploiting the live vulnerable
+API, or by intercepting your own device token (`005`, verified on the
+emulator). The 10 technique tasks (Frida hooks, RASP bypasses, patch and re-sign)
+are graded behaviourally on a live rooted emulator.
 
 Module 9 is a full tour of Runtime Application Self Protection techniques. It
 covers root detection, emulator and sandbox detection, debugger detection through
@@ -205,10 +216,11 @@ Each task declares a `success_type`. The runner returns a
 
 | `success_type` | What you submit | What the grader asserts |
 |----------------|-----------------|-------------------------|
-| `flag` | A string | Constant time match against the expected flag |
-| `static_assert` | An extracted value such as a secret or an endpoint | The value was genuinely present in the target |
-| `frida_assert` | A Frida script | A hook fired, or a guarded function's return was flipped |
-| `network_assert` | A network interaction | A specific endpoint, parameter, or auth bypass was exercised, observed through mitmproxy |
+| `flag` | A string | Constant time match against *your* seeded value |
+| `static_assert` | An extracted value such as a secret or an endpoint | Matches the value in *your* target |
+| `frida_assert` | A Frida script | Baseline run is locked, your hooked run unlocks: the guard was flipped at runtime |
+| `network_assert` | An intercepted value | The traffic was observed through mitmproxy and carried *your* value |
+| `patch_assert` | A patched, re-signed APK | Your build installs and the gated path unlocks at runtime |
 
 Every grading job is sandboxed, network restricted, and given a hard timeout.
 

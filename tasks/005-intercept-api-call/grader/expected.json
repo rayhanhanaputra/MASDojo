@@ -1,6 +1,5 @@
 {
   "endpoint_path": "/api/v1/telemetry",
   "param_name": "device_token",
-  "device_token": "FLAG{n3tw0rk_1nt3rc3pt3d}",
-  "note": "Pulse POSTs device_token=FLAG{...} to http://10.0.2.2:8090/api/v1/telemetry on startup. The runner proxies this through mitmproxy and the bundled mock backend (backend/server.py) accepts it."
+  "note": "Per-learner seeded: the expected device_token is derived from the learner's enrollment code (challenge/generate.py) and the install's INSTALL_SALT, server-side. It is in no file and not in the APK."
 }

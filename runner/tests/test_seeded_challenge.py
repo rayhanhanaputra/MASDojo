@@ -22,6 +22,9 @@ TASKS = REPO / "tasks"
 
 # Every task that ships a seeded generator.
 SEEDED = sorted(p.parent.parent.name for p in TASKS.glob("*/challenge/generate.py"))
+# Graded by value alone (no live capture needed); 005 is covered with a capture
+# fake in test_reference_graders.py.
+VALUE_GRADED = [t for t in SEEDED if t != "005-intercept-api-call"]
 
 
 def _grade(task_dir: Path, submission, seed):
@@ -51,7 +54,7 @@ def test_two_learners_get_different_targets(tid):
             assert spec["answer"] in spec["files"].get(rel, ""), f"{tid}: {rel} missing the value"
 
 
-@pytest.mark.parametrize("tid", SEEDED)
+@pytest.mark.parametrize("tid", VALUE_GRADED)
 def test_own_value_passes_shared_value_fails(tid):
     task = TASKS / tid
     seed_a = derive_seed(1, tid)

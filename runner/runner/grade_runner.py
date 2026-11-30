@@ -22,7 +22,7 @@ import yaml
 from loguru import logger
 
 from runner.config import config
-from runner.grader_api import GradeResult, GradingContext
+from runner.grader_api import Check, GradeResult, GradingContext
 
 
 class GraderLoadError(RuntimeError):
@@ -164,7 +164,29 @@ class GradeRunner:
         emit("restoring clean AVD snapshot", phase="device")
         self._emulator.restore_snapshot()
         emit(f"adb install {apk.name}", phase="device")
-        adb.install(apk, package=meta.get("app_package"))
+        if success_type == "patch_assert":
+            # The APK is the learner's own build: if the device rejects it
+            # (unsigned, misaligned, broken repack) that is a FAIL with the
+            # reason, not an infrastructure error.
+            from runner.adb import AdbError
+
+            try:
+                adb.install(apk, package=meta.get("app_package"))
+            except AdbError as exc:
+                reason = str(exc)
+                hint = (
+                    " The APK is not signed: re-sign it (apksigner sign --ks "
+                    "~/.android/debug.keystore ...) after rebuilding."
+                    if "NO_CERTIFICATES" in reason
+                    else ""
+                )
+                return GradeResult(
+                    passed=False,
+                    evidence=f"The device refused to install your APK.{hint}",
+                    checks=[Check("your APK installs on the device", False, reason[-400:])],
+                )
+        else:
+            adb.install(apk, package=meta.get("app_package"))
 
         if success_type == "network_assert":
             return self._grade_network(module, meta, package_dir, submission, adb, emit)
@@ -203,14 +225,25 @@ class GradeRunner:
         ) as recorder:
             # Route the device's HTTP(S) traffic through mitmproxy.
             adb.shell(f"settings put global http_proxy 10.0.2.2:{config.mitm_port}")
-            if package:
-                emit(f"launching {package} through the proxy", phase="network")
-                adb.launch_app(package, activity)
-            logger.info("network interaction window: {}s", wait_sec)
-            emit(f"capturing traffic for {wait_sec}s", phase="network")
-            time.sleep(wait_sec)
-            adb.shell("settings put global http_proxy :0")
-            capture = recorder.capture()
+            try:
+                if package:
+                    emit(f"launching {package} through the proxy", phase="network")
+                    # Cold start so the startup network call always fires.
+                    adb.shell(f"am force-stop {package}")
+                    # Seeded tasks launch the app as THIS learner (e.g. 005's
+                    # enrollment code), so the traffic carries their own value.
+                    from runner.seeds import generate_challenge
+
+                    spec = generate_challenge(package_dir, self._seed) if self._seed else None
+                    adb.launch_app(package, activity, (spec or {}).get("launch_extras"))
+                logger.info("network interaction window: {}s", wait_sec)
+                emit(f"capturing traffic for {wait_sec}s", phase="network")
+                time.sleep(wait_sec)
+            finally:
+                # Always unset: a stale proxy would break every later task's network.
+                adb.shell("settings put global http_proxy :0")
+        # Read the flows only after mitmdump has exited and flushed its file.
+        capture = recorder.capture()
         emit(f"captured {len(capture)} flow(s)", phase="network")
 
         ctx = GradingContext.build(

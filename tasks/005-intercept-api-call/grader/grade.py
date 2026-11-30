@@ -14,6 +14,7 @@ import json
 from urllib.parse import parse_qs
 
 from runner.grader_api import Check, GradeResult, GradingContext, constant_time_equals
+from runner.seeds import generate_challenge
 
 
 def _extract_token(body: str, query: dict, param: str) -> str:
@@ -39,7 +40,9 @@ def grade(ctx: GradingContext) -> GradeResult:
     expected = ctx.artifacts.expected()
     endpoint = expected.get("endpoint_path", "/api/v1/telemetry")
     param = expected.get("param_name", "device_token")
-    expected_token = expected.get("device_token", "")
+    # Per-learner: the token the server issued for THIS learner's enrollment code.
+    spec = generate_challenge(ctx.package_dir, ctx.seed) if ctx.seed else None
+    expected_token = (spec or {}).get("answer", "")
     submitted = str(ctx.submission.get("value", "")).strip()
 
     checks: list[Check] = []

@@ -24,6 +24,13 @@ class FridaError(RuntimeError):
     pass
 
 
+class ScriptLoadError(FridaError):
+    """The submitted script failed to compile or load (e.g. a SyntaxError).
+
+    This is the learner's mistake, not an infrastructure fault, so graders turn
+    it into a normal FAIL with the message instead of an opaque job error."""
+
+
 class FridaSession:
     """A live instrumentation session over one injected script."""
 
@@ -81,9 +88,25 @@ class FridaClient:
         """
         pid = self._device.spawn([package])
         session = self._device.attach(pid)
-        script = session.create_script(script_source)
-        wrapper = FridaSession(session, script)
-        script.load()
+        try:
+            script = session.create_script(script_source)
+            wrapper = FridaSession(session, script)
+            script.load()
+        except Exception as exc:
+            # Don't leave the app spawned-but-suspended on the device.
+            try:
+                session.detach()
+            except Exception:  # pragma: no cover - best-effort teardown
+                pass
+            try:
+                self._device.kill(pid)
+            except Exception:  # pragma: no cover - best-effort teardown
+                pass
+            if frida is not None and isinstance(
+                exc, (frida.InvalidArgumentError, frida.InvalidOperationError)
+            ):
+                raise ScriptLoadError(str(exc)) from exc
+            raise
         self._device.resume(pid)
         logger.info("frida injected into {} (pid {})", package, pid)
         return wrapper, pid

@@ -1,10 +1,13 @@
-"""Grader for 072 — JWT alg:none forgery. The flag is not in any committed file:
-the learner forges an unsigned admin token against the live vulnapi and submits
-the value /admin/ledger returns."""
+"""Grader for 072-broken-auth-token-forgery — per-learner seeded (live vulnapi).
+
+vulnapi releases a flag derived from the learner's own lab handle and the
+install's secret INSTALL_SALT; the grader regenerates the same value from this
+learner's seed. The flag is in no file and differs per learner.
+"""
 from __future__ import annotations
 
-from runner.graders import grade_flag
+from runner.graders import grade_seeded_recovered
 
 
 def grade(ctx):
-    return grade_flag(ctx)
+    return grade_seeded_recovered(ctx)

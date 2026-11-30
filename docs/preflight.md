@@ -89,7 +89,7 @@ run under WSL2.
 
 **`avd-up` fails downloading frida-server** - you're offline or behind a proxy.
 Pre-download `frida-server-<ver>-android-<arch>.xz` from the Frida GitHub
-releases and re-run; the version is `FRIDA_VERSION` (default 16.4.8).
+releases and re-run; the version is `FRIDA_VERSION` (default 16.7.19).
 
 **`frida-ps -U` / grading can't see frida** - the frida-server version must match
 your `frida-tools`. Align them, or re-run `make avd-up` (it uses the pinned

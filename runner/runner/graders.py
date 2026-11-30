@@ -32,6 +32,16 @@ from runner.grader_api import (
 _NOOP_SCRIPT = "Java.perform(function(){});"
 
 
+def _script_load_failed(exc: Exception) -> GradeResult:
+    """A learner script that won't compile/load is a FAIL with the reason, not
+    an opaque job error."""
+    return GradeResult(
+        passed=False,
+        evidence=f"Your Frida script failed to load on the device: {exc}",
+        checks=[Check("your script compiles and loads", False, str(exc))],
+    )
+
+
 def _tail(text: str, lines: int = 40) -> str:
     """Keep the last N non-empty log lines so the evidence bundle stays compact."""
     kept = [ln for ln in text.splitlines() if ln.strip()]
@@ -320,7 +330,12 @@ def _grade_frida_live(ctx: GradingContext, spec: dict, script: str) -> GradeResu
     launch_uri = spec.get("launch_uri")
     ctx.emit("clearing logcat and injecting the submitted script", phase="frida")
     ctx.adb.clear_logcat()
-    session, _pid = ctx.frida.spawn_and_inject(package, script)
+    from runner.frida_client import ScriptLoadError
+
+    try:
+        session, _pid = ctx.frida.spawn_and_inject(package, script)
+    except ScriptLoadError as exc:
+        return _script_load_failed(exc)
     try:
         if launch_uri:
             # The hooked gate lives in a non-launcher activity (e.g. RaspLab);
@@ -376,8 +391,9 @@ def grade_frida_behavioral(ctx: GradingContext) -> GradeResult:
     A pass therefore means: locked at baseline → unlocked after your hook → the
     bypass is *attributable to your script*. Every run is captured into a
     structured evidence bundle (baseline logcat, post-hook logcat, Frida message
-    trace, timeline) that backs the verdict and is signed by the Proof-of-Pwn
-    certificate.
+    trace, timeline) that backs the verdict; the backend signs it (Ed25519) into a
+    portable proof the learner can download and anyone can verify offline
+    (backend/app/services/proof.py, infra/verify_proof.py).
 
     In dry-run (no device) it degrades to static validation of the script so the
     task stays solvable for self-study; the behavioral proof needs a KVM host.
@@ -438,7 +454,12 @@ def _grade_frida_delta(ctx: GradingContext, spec: dict, expected: dict, script: 
     baseline_log, _ = _run(
         _NOOP_SCRIPT, "baseline run — launching the app unmodified to confirm it gates"
     )
-    hooked_log, frida_msgs = _run(script, "injecting your Frida script and re-running")
+    from runner.frida_client import ScriptLoadError
+
+    try:
+        hooked_log, frida_msgs = _run(script, "injecting your Frida script and re-running")
+    except ScriptLoadError as exc:
+        return _script_load_failed(exc)
 
     baseline_gated = (denied in baseline_log if denied else True) and unlock not in baseline_log
     hooked_unlocked = unlock in hooked_log and (denied not in hooked_log if denied else True)

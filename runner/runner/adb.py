@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -72,10 +73,15 @@ class AdbClient:
             raise AdbError(f"adb pull failed: {proc.stderr.strip()}")
         return Path(local)
 
-    def launch_app(self, package: str, activity: str | None = None) -> None:
+    def launch_app(
+        self, package: str, activity: str | None = None, extras: dict[str, str] | None = None
+    ) -> None:
         target = f"{package}/{activity}" if activity else package
         if activity:
-            self.shell(f"am start -n {target}")
+            args = "".join(
+                f" --es {shlex.quote(str(k))} {shlex.quote(str(v))}" for k, v in (extras or {}).items()
+            )
+            self.shell(f"am start -n {target}{args}")
         else:
             self.shell(f"monkey -p {package} -c android.intent.category.LAUNCHER 1")
 

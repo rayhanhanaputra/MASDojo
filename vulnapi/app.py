@@ -4,16 +4,20 @@ This is the *live* target for the API-abuse module: learners exploit it directly
 (curl / Burp / mitmproxy) to recover the flags, then submit them to MASDojo,
 which grades by value. It holds no real data.
 
+Per-learner seeding: every learner gets a lab handle (`agent-<10 hex>`) in their
+task brief and logs in with it. All data and flags are derived from that handle
+and this install's INSTALL_SALT, so each learner's flags are different and can't
+be computed from the public source (the salt never leaves the operator's .env).
+`flag_for()` must stay identical to the copies in each task's
+challenge/generate.py — tests enforce it.
+
 Vulnerabilities:
-  - IDOR (MASVS-AUTHZ, task 071): GET /orders/{id} authenticates the caller but
-    never checks they own the order, so incrementing the id reads another user's
-    record — order 1337 belongs to someone else and carries the flag.
+  - IDOR (MASVS-AUTH, task 071): GET /orders/{id} authenticates the caller but
+    never checks they own the order, so walking the ids next to your own reads
+    another customer's order, which carries the flag.
   - Broken auth / JWT alg:none (MASVS-AUTH, task 072): the token verifier trusts
     the header `alg`. A forged, unsigned `{"alg":"none"}` token with role=admin
-    is accepted, unlocking /admin/ledger.
-
-The flags match each task's grader/expected.json, so a learner who exploits the
-live API recovers exactly the value the grader expects.
+    is accepted, unlocking /admin/ledger (and the capstone /admin/vault, 101).
 """
 
 from __future__ import annotations
@@ -22,26 +26,49 @@ import base64
 import hashlib
 import hmac
 import json
+import os
+import re
 from typing import Any
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Form, Header, HTTPException
 from pydantic import BaseModel
 
 # The HS256 signing secret (a real server would keep this out of reach; here the
 # point is that the alg:none path skips signature checks entirely).
 _SECRET = b"vaultbank-jwt-signing-secret"
 
-IDOR_FLAG = "FLAG{id0r_cr0ss_us3r}"
-JWT_FLAG = "FLAG{jwt_n0n3_f0rg3d}"
-CAPSTONE_FLAG = "FLAG{full_ch41n_pwn3d}"
+# Same per-install salt the MASDojo backend/runner use to seed learners.
+INSTALL_SALT = os.environ.get("INSTALL_SALT", "")
 
-# Seeded so the learner's own orders are mundane and #1337 (another user's) holds
-# the flag — only reachable by tampering with the id.
-ORDERS: dict[int, dict[str, Any]] = {
-    1001: {"id": 1001, "owner": "u1001", "item": "Coffee mug", "total": "12.00", "note": "thanks!"},
-    1002: {"id": 1002, "owner": "u1001", "item": "Notebook", "total": "8.50", "note": "gift wrap"},
-    1337: {"id": 1337, "owner": "ceo", "item": "Wire transfer", "total": "250000.00", "note": IDOR_FLAG},
-}
+HANDLE_RE = re.compile(r"^agent-[0-9a-f]{10}$")
+
+_FLAG_PREFIX = {"071": "id0r_cr0ss_us3r", "072": "jwt_n0n3_f0rg3d", "101": "full_ch41n_pwn3d"}
+
+
+def flag_for(task: str, handle: str, salt: str | None = None) -> str:
+    """The flag `task` releases to `handle` on this install."""
+    key = (INSTALL_SALT if salt is None else salt).encode()
+    mac = hmac.new(key, f"vulnapi|{task}|{handle}".encode(), hashlib.sha256).hexdigest()
+    return f"FLAG{{{_FLAG_PREFIX[task]}_{mac[:16]}}}"
+
+
+def orders_for(handle: str) -> dict[int, dict[str, Any]]:
+    """The handle's order namespace: two mundane orders of its own, and a nearby
+    one belonging to someone else that holds the 071 flag."""
+    h = hashlib.sha256(f"orders|{handle}".encode()).hexdigest()
+    base = 1000 + int(h[:4], 16) % 8000
+    victim = base + 2 + int(h[4:6], 16) % 37
+    return {
+        base: {"id": base, "owner": handle, "item": "Coffee mug", "total": "12.00", "note": "thanks!"},
+        base + 1: {"id": base + 1, "owner": handle, "item": "Notebook", "total": "8.50", "note": "gift wrap"},
+        victim: {
+            "id": victim,
+            "owner": "ceo",
+            "item": "Wire transfer",
+            "total": "250000.00",
+            "note": flag_for("071", handle),
+        },
+    }
 
 
 def _b64u(raw: bytes) -> str:
@@ -89,8 +116,16 @@ app = FastAPI(title="VaultBank API (intentionally vulnerable)")
 
 
 class Login(BaseModel):
-    username: str = "demo"
-    password: str = "demo"
+    username: str
+    password: str = ""
+
+
+def pulse_token(code: str, salt: str | None = None) -> str:
+    """Pulse device token (task 005), issued per enrollment code. Must match
+    tasks/005-intercept-api-call/backend/server.py and its generator."""
+    key = (INSTALL_SALT if salt is None else salt).encode()
+    mac = hmac.new(key, f"pulse|{code}".encode(), hashlib.sha256).hexdigest()
+    return f"FLAG{{n3tw0rk_1nt3rc3pt3d_{mac[:16]}}}"
 
 
 @app.get("/health")
@@ -98,17 +133,27 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+def _handle(claims: dict[str, Any]) -> str:
+    sub = str(claims.get("sub", ""))
+    if not HANDLE_RE.match(sub):
+        raise HTTPException(403, "unknown principal: use the lab handle from your task brief")
+    return sub
+
+
 @app.post("/login")
 def login(body: Login) -> dict[str, str]:
-    # Any credentials mint a normal-user token (role=user). Escalating to admin
-    # is the learner's job (task 072).
-    return {"access_token": make_jwt({"sub": "u1001", "role": "user"}), "token_type": "bearer"}
+    # Your lab handle (from the task brief) mints a normal-user token
+    # (role=user). Escalating to admin is the learner's job (task 072).
+    if not HANDLE_RE.match(body.username):
+        raise HTTPException(401, "log in with the lab handle from your task brief (agent-xxxxxxxxxx)")
+    token = make_jwt({"sub": body.username, "role": "user"})
+    return {"access_token": token, "token_type": "bearer"}
 
 
 @app.get("/orders/{order_id}")
 def get_order(order_id: int, authorization: str | None = Header(None)) -> dict[str, Any]:
-    _claims(authorization)  # authenticated…
-    order = ORDERS.get(order_id)
+    handle = _handle(_claims(authorization))  # authenticated…
+    order = orders_for(handle).get(order_id)
     if not order:
         raise HTTPException(404, "no such order")
     # VULNERABILITY (IDOR, task 071): no check that the caller owns this order.
@@ -121,7 +166,7 @@ def admin_ledger(authorization: str | None = Header(None)) -> dict[str, Any]:
     if claims.get("role") != "admin":
         raise HTTPException(403, "admin role required")
     # Reached only by forging an alg:none token with role=admin (task 072).
-    return {"ledger": "internal", "flag": JWT_FLAG}
+    return {"ledger": "internal", "flag": flag_for("072", _handle(claims))}
 
 
 @app.get("/admin/vault")
@@ -132,4 +177,22 @@ def admin_vault(authorization: str | None = Header(None)) -> dict[str, Any]:
     claims = _claims(authorization)
     if claims.get("role") != "admin":
         raise HTTPException(403, "admin role required")
-    return {"vault": "master", "flag": CAPSTONE_FLAG}
+    return {"vault": "master", "flag": flag_for("101", _handle(claims))}
+
+
+# ── Pulse API (task 005) ───────────────────────────────────────────────────────
+# The Pulse app enrolls with the code from the learner's brief and is issued a
+# device token, then leaks it in a cleartext telemetry heartbeat. Published on
+# host port 8090 as well (docker-compose), which is where the app points.
+
+
+@app.post("/api/v1/enroll")
+def pulse_enroll(code: str = Form("")) -> dict[str, str]:
+    if not code.strip():
+        raise HTTPException(400, "missing enrollment code")
+    return {"device_token": pulse_token(code.strip())}
+
+
+@app.post("/api/v1/telemetry")
+def pulse_telemetry() -> dict[str, str]:
+    return {"status": "accepted"}

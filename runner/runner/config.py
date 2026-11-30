@@ -32,7 +32,7 @@ class RunnerConfig:
 
     avd_name: str = os.environ.get("AVD_NAME", "masdojo_avd")
     android_sdk_root: Path = Path(os.environ.get("ANDROID_SDK_ROOT", "/opt/android-sdk"))
-    frida_version: str = os.environ.get("FRIDA_VERSION", "16.4.8")
+    frida_version: str = os.environ.get("FRIDA_VERSION", "16.7.19")
     mitm_port: int = _int("MITM_PORT", 8081)
     emulator_serial: str = os.environ.get("EMULATOR_SERIAL", "emulator-5554")
 

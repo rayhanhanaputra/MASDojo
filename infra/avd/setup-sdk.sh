@@ -6,7 +6,7 @@ set -euo pipefail
 ANDROID_API="${1:-34}"
 SYSTEM_IMAGE="${2:-system-images;android-34;google_apis;x86_64}"
 SDK_ROOT="${ANDROID_SDK_ROOT:-/opt/android-sdk}"
-FRIDA_VERSION="${FRIDA_VERSION:-16.4.8}"
+FRIDA_VERSION="${FRIDA_VERSION:-16.7.19}"
 CMDLINE_TOOLS_VERSION="11076708"  # commandlinetools-linux build
 
 mkdir -p "${SDK_ROOT}/cmdline-tools"

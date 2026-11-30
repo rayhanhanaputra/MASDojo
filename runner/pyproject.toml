@@ -11,6 +11,8 @@ dependencies = [
     "redis>=5.0",
     "loguru>=0.7",
     "pyyaml>=6.0",
+    # Seeded crypto tasks (031/032) generate their per-learner ciphertext with it.
+    "cryptography>=42.0",
 ]
 
 [project.optional-dependencies]
@@ -21,7 +23,10 @@ device = [
     # Pin below 17: Frida 17 removed the built-in `Java`/`ObjC` globals (moved to
     # separate bridge modules), which breaks every curriculum script using the
     # classic `Java.perform(...)` API. The whole lab targets the 16.x API.
-    "frida>=16.4,<17",
+    # Pinned EXACTLY: it must equal FRIDA_VERSION (the frida-server `make avd-up`
+    # pushes). A 16.7 client against a 16.4 server lists processes fine but hangs
+    # spawning VaultBank ("timed out while waiting for app to launch").
+    "frida==16.7.19",
     "frida-tools>=12.4,<13",
     "mitmproxy>=10.3",
 ]

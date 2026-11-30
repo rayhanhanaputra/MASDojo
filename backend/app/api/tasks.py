@@ -19,6 +19,7 @@ from app.models.task import Task
 from app.models.user import User
 from app.schemas.mentor import HintResponse
 from app.schemas.task import ArtifactEntry, TaskDetail, TaskSummary
+from app.services.personal_apk import PERSONAL_APK_NAME, personalize
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
@@ -69,15 +70,22 @@ def _artifacts_root(task_id: str) -> Path:
     return (_task_dir(task_id) / "artifacts").resolve()
 
 
-def _seeded_files(task_id: str, user_id: int) -> dict[str, str] | None:
+def _seeded_spec(task_id: str, user_id: int) -> dict | None:
+    return generate_challenge(_task_dir(task_id), derive_seed(user_id, task_id))
+
+
+def _seeded_files(spec: dict | None) -> dict[str, str] | None:
     """This learner's generated challenge files, or None if the task is static.
 
     For a seeded task the artifact content is unique per learner, so a value
     lifted from one learner's files never solves another's."""
-    spec = generate_challenge(_task_dir(task_id), derive_seed(user_id, task_id))
     if not spec:
         return None
     return {str(k): str(v) for k, v in (spec.get("files") or {}).items()}
+
+
+def _personal_apk_available(spec: dict | None) -> bool:
+    return bool(spec and spec.get("apk")) and Path(settings.target_apk_path).is_file()
 
 
 @router.get("/{task_id}/artifacts", response_model=list[ArtifactEntry])
@@ -90,12 +98,17 @@ def list_artifacts(
     if not db.get(Task, task_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Task not found")
 
-    seeded = _seeded_files(task_id, user.id)
+    spec = _seeded_spec(task_id, user.id)
+    seeded = _seeded_files(spec)
     if seeded is not None:
-        return [
+        entries = [
             ArtifactEntry(path=path, size=len(content.encode()))
             for path, content in sorted(seeded.items())
         ]
+        if _personal_apk_available(spec):
+            size = Path(settings.target_apk_path).stat().st_size
+            entries.append(ArtifactEntry(path=PERSONAL_APK_NAME, size=size))
+        return entries
 
     root = _artifacts_root(task_id)
     if not root.is_dir():
@@ -121,7 +134,15 @@ def get_artifact(
     if not db.get(Task, task_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Task not found")
 
-    seeded = _seeded_files(task_id, user.id)
+    spec = _seeded_spec(task_id, user.id)
+    seeded = _seeded_files(spec)
+    if seeded is not None and artifact_path == PERSONAL_APK_NAME and _personal_apk_available(spec):
+        data = personalize(Path(settings.target_apk_path), spec["apk"]["replace"])
+        return Response(
+            content=data,
+            media_type="application/vnd.android.package-archive",
+            headers={"Content-Disposition": f'attachment; filename="{PERSONAL_APK_NAME}"'},
+        )
     if seeded is not None:
         content = seeded.get(artifact_path)
         if content is None:

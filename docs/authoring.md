@@ -94,6 +94,32 @@ infra/build-apps.sh my-app   # emits tasks/123-my-task/app/target.apk
 Keep any secret/flag in sync between the app source, `grader/expected.json`, and
 `hints/solution.md`.
 
+## Per-learner seeding (required for value-graded tasks)
+
+Any task graded on a submitted value (`flag`, `static_assert`, `network_assert`)
+must be seeded, and must not commit its answer: CI fails otherwise
+(`runner/tests/test_curriculum_integrity.py`). Ship `challenge/generate.py`:
+
+```python
+def generate(seed: str) -> dict:
+    return {
+        "answer": "...",                    # what this learner must submit
+        "files": {"dump.txt": "..."},       # served as this learner's challenge files
+        # optional:
+        "apk": {"replace": {"<shipped dex string>": "<learner's, same length>"}},
+        "launch_extras": {"enroll": "..."}, # passed to the app as `am start --es`
+    }
+```
+
+and grade with `runner.graders.grade_seeded_recovered`. Derive everything from
+`seed` (use `random.Random(seed)`), and when a live service must release the
+answer, key it with `os.environ["INSTALL_SALT"]` so it can't be computed from the
+public source (see the 071/072 generators and `vulnapi/app.py`). Never put the
+answer in a served file; derive it (decode, decrypt, exploit, intercept).
+
+Technique tasks (`frida_assert`, `patch_assert`) are graded on behaviour on the
+device, so they don't need a seed.
+
 ## Hints
 
 Write four files. Tiers 1–3 escalate from a conceptual nudge to concrete steps;

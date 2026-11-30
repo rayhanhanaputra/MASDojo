@@ -62,6 +62,10 @@ export const api = {
     const enc = filePath.split("/").map(encodeURIComponent).join("/");
     return (await authedFetch(`/tasks/${taskId}/artifacts/${enc}`)).text();
   },
+  getArtifactBlob: async (taskId: string, filePath: string) => {
+    const enc = filePath.split("/").map(encodeURIComponent).join("/");
+    return (await authedFetch(`/tasks/${taskId}/artifacts/${enc}`)).blob();
+  },
 
   // submissions
   submit: (taskId: string, payload: Record<string, unknown>) =>

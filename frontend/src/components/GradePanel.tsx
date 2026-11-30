@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "../api/endpoints";
-import { ApiError } from "../api/client";
+import { ApiError, authedFetch } from "../api/client";
 import type { EvidenceItem, Submission } from "../api/types";
 import { MentorMark, Panel, RichText, Spinner } from "./ui";
 import { GradingConsole } from "./GradingConsole";
@@ -131,6 +131,8 @@ export function GradePanel({
         <EvidenceBundle items={submission.evidence_bundle} />
       )}
 
+      {(passed || failed) && <ProofDownload submissionId={submission.id} taskId={taskId} />}
+
       {submission.error && (
         <p className="mt-3 rounded-md border border-signal-amber/30 bg-signal-amber/5 px-3 py-2 font-mono text-xs text-signal-amber">
           {submission.error}
@@ -192,6 +194,52 @@ function EvidenceBundle({ items }: { items: EvidenceItem[] }) {
           );
         })}
       </ul>
+    </div>
+  );
+}
+
+// Signed, portable proof: the verdict + evidence bundle, Ed25519-signed by this
+// instance, verifiable offline (infra/verify_proof.py) or at POST /proof/verify.
+function ProofDownload({ submissionId, taskId }: { submissionId: number; taskId: string }) {
+  const [busy, setBusy] = useState(false);
+  const [keyId, setKeyId] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function download() {
+    setBusy(true);
+    setErr(null);
+    try {
+      const resp = await authedFetch(`/submissions/${submissionId}/proof`);
+      const doc = await resp.json();
+      setKeyId(doc?.signature?.key_id ?? null);
+      const blob = new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `masdojo-proof-${taskId}-${submissionId}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not download the proof");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-ink-500/60 px-3 py-2">
+      <button className="btn-ghost btn-sm" onClick={download} disabled={busy}>
+        {busy ? <Spinner /> : <span aria-hidden>⤓</span>}
+        Download signed proof
+      </button>
+      <span className="font-mono text-2xs text-zinc-400">
+        Ed25519-signed verdict + evidence · verify offline:{" "}
+        <code className="text-zinc-300">python infra/verify_proof.py &lt;file&gt;</code>
+        {keyId && <> · key {keyId}</>}
+      </span>
+      {err && <span className="font-mono text-2xs text-signal-red">{err}</span>}
     </div>
   );
 }

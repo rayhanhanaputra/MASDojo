@@ -72,8 +72,16 @@ export function ChallengeFiles({ taskId }: { taskId: string }) {
 
   if (files.length === 0) return null;
 
+  const isBinary = (path: string) => /\.(apk|dex|zip|ab|db|bin)$/i.test(path);
+
   async function view(path: string) {
     setOpen(path);
+    if (isBinary(path)) {
+      setContent(
+        "Binary file: download it and open it with your tools (e.g. jadx / apktool for an APK).",
+      );
+      return;
+    }
     setContent("loading…");
     setBusy(true);
     try {
@@ -87,8 +95,8 @@ export function ChallengeFiles({ taskId }: { taskId: string }) {
 
   async function download(path: string) {
     try {
-      const text = await api.getArtifactText(taskId, path);
-      const url = URL.createObjectURL(new Blob([text]));
+      // As a blob, so binary files (a personal APK) survive byte-for-byte.
+      const url = URL.createObjectURL(await api.getArtifactBlob(taskId, path));
       const a = document.createElement("a");
       a.href = url;
       a.download = path.split("/").pop() || "artifact";

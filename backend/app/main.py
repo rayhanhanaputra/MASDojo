@@ -17,6 +17,7 @@ from app.api import (
     lab,
     mentor,
     pathway,
+    proof,
     settings as settings_api,
     stats,
     submissions,
@@ -93,3 +94,4 @@ app.include_router(downloads.router)
 app.include_router(admin.router)
 app.include_router(instructor.router)
 app.include_router(lab.router)
+app.include_router(proof.router)

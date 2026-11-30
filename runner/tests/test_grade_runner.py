@@ -89,3 +89,32 @@ def test_grader_must_return_grade_result(tmp_path: Path):
     pkg = _make_task(tmp_path, success_type="flag", grader=bad, expected={})
     with pytest.raises(GraderLoadError):
         GradeRunner(emulator=None).grade(pkg, {})
+
+
+def test_unsigned_patched_apk_is_a_clean_fail(tmp_path: Path, monkeypatch):
+    """A learner upload the device refuses (e.g. forgot to re-sign) must be a
+    FAIL with the reason, not an opaque job error (found live on the AVD)."""
+    from runner import grade_runner as gr
+    from runner.adb import AdbError
+
+    import dataclasses
+
+    monkeypatch.setattr(gr, "config", dataclasses.replace(gr.config, dry_run=False))
+    pkg = _make_task(tmp_path, success_type="patch_assert", grader=FLAG_GRADER, expected={})
+    apk = tmp_path / "upload.apk"
+    apk.write_bytes(b"PK")
+
+    class _Adb:
+        def install(self, *_a, **_k):
+            raise AdbError("Failure [INSTALL_PARSE_FAILED_NO_CERTIFICATES: ...]")
+
+    class _Emu:
+        adb = _Adb()
+
+        def restore_snapshot(self):
+            pass
+
+    res = GradeRunner(emulator=_Emu()).grade(pkg, {}, apk_override=apk)
+    assert res.passed is False
+    assert "re-sign" in res.evidence
+    assert "NO_CERTIFICATES" in res.checks[0].detail

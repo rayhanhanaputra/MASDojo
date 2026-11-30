@@ -78,22 +78,31 @@ def test_every_implemented_task_grades_correct_and_wrong():
         assert not bad.passed, f"{pkg.name}: a wrong submission incorrectly PASSED"
 
 
-def _decrypt(pkg: Path) -> str:
-    art = pkg / "artifacts"
-    if (art / "secret.enc").is_file():  # 031 — AES-CBC, IV prefixed
-        blob = base64.b64decode((art / "secret.enc").read_text())
-        iv, ct = blob[:16], blob[16:]
-        key = bytes.fromhex("8f3c1d77a94b42e0b6c5e9f0a1d2c3b4")
-        dec = Cipher(algorithms.AES(key), modes.CBC(iv)).decryptor()
-    else:  # 032 — AES-ECB, static key
-        ct = base64.b64decode((art / "weak.enc").read_text())
-        dec = Cipher(algorithms.AES(b"masdojo_ecb_key!"), modes.ECB()).decryptor()
+def _solve_from_served_files(tid: str, files: dict) -> str:
+    """Solve the learner's OWN generated challenge the way they would — from the
+    served files only (no access to the answer)."""
+    import re
+
+    if tid.startswith("031"):  # AES-CBC, IV prefixed; key = hex part of the API key
+        hx = re.search(r"msd_live_sk_([0-9a-f]{32})", files["decompiled/BuildConfig.java"]).group(1)
+        blob = base64.b64decode(files["secret.enc"])
+        dec = Cipher(algorithms.AES(bytes.fromhex(hx)), modes.CBC(blob[:16])).decryptor()
+        ct = blob[16:]
+    else:  # 032 — AES-ECB, XOR-obfuscated baked-in key
+        java = files["decompiled/CryptoUtil.java"]
+        mask = int(re.search(r"K_XOR = 0x([0-9a-f]+)", java).group(1), 16)
+        k_enc = bytes.fromhex(re.search(r'K_ENC = "([0-9a-f]+)"', java).group(1))
+        dec = Cipher(algorithms.AES(bytes(b ^ mask for b in k_enc)), modes.ECB()).decryptor()
+        ct = base64.b64decode(files["weak.enc"])
     pt = dec.update(ct) + dec.finalize()
     return pt[: -pt[-1]].decode()
 
 
 @pytest.mark.parametrize("tid", ["031-decrypt-recovered-key", "032-break-weak-crypto"])
-def test_crypto_tasks_are_actually_solvable(tid):
-    pkg = TASKS / tid
-    expected = json.loads((pkg / "grader" / "expected.json").read_text())["value"]
-    assert _decrypt(pkg) == expected, f"{tid}: committed ciphertext does not decrypt to the flag"
+@pytest.mark.parametrize("seed", ["learner-a", "learner-b"])
+def test_crypto_tasks_are_actually_solvable(tid, seed):
+    spec = generate_challenge(TASKS / tid, seed)
+    assert spec["answer"] not in json.dumps(spec["files"]), f"{tid}: answer leaked in a file"
+    assert _solve_from_served_files(tid, spec["files"]) == spec["answer"], (
+        f"{tid}: the learner's ciphertext does not decrypt to their flag"
+    )

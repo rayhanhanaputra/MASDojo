@@ -50,7 +50,7 @@ class EvidenceItem:
     technique actually took effect. Unlike the free-text `evidence` summary, these
     are structured, portable artifacts (logcat before/after a hook, a Frida
     message trace, a captured request, a timeline) the learner can inspect and
-    that the Proof-of-Pwn certificate signs over.
+    that the signed proof (backend/app/services/proof.py) commits to by hash.
     """
 
     label: str

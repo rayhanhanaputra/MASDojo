@@ -30,18 +30,20 @@ def _load_grader(task_dir: Path):
 
 
 # ── 001 static_assert ─────────────────────────────────────────────────────────
-def test_task001_static_pass_and_fail():
+def test_task001_seeded_pass_and_fail():
+    from runner.seeds import generate_challenge
+
     task = TASKS / "001-find-hardcoded-secret"
     grade = _load_grader(task).grade
-    secret = "msd_live_sk_8f3c1d77a94b42e0b6c5e9f0a1d2c3b4"
+    seed = "learner-a"
+    secret = generate_challenge(task, seed)["answer"]
 
-    ok = grade(GradingContext.build(submission={"value": secret}, package_dir=task, log=logger))
-    assert ok.passed is True
-    assert ok.checks[0].passed is True
+    ok = grade(GradingContext.build(submission={"value": secret}, package_dir=task, log=logger, seed=seed))
+    assert ok.passed is True and ok.checks[0].passed is True
 
-    bad = grade(
-        GradingContext.build(submission={"value": "msd_live_sk_wrong"}, package_dir=task, log=logger)
-    )
+    # The key compiled into the shared MASDojo.apk / public repo never passes.
+    shipped = "msd_live_sk_8f3c1d77a94b42e0b6c5e9f0a1d2c3b4"
+    bad = grade(GradingContext.build(submission={"value": shipped}, package_dir=task, log=logger, seed=seed))
     assert bad.passed is False
 
 
@@ -61,15 +63,30 @@ def _telemetry_capture(token: str) -> NetworkCapture:
 
 
 def test_task005_network_pass_and_fail():
+    from runner.seeds import generate_challenge
+
     task = TASKS / "005-intercept-api-call"
     grade = _load_grader(task).grade
-    token = "FLAG{n3tw0rk_1nt3rc3pt3d}"
+    seed = "learner-a"
+    token = generate_challenge(task, seed)["answer"]
+
+    # Another learner's real token, captured and submitted, still fails for us.
+    theirs = generate_challenge(task, "learner-b")["answer"]
+    assert theirs != token
+    other = grade(
+        GradingContext.build(
+            submission={"value": theirs}, package_dir=task, log=logger, seed=seed,
+            network=_telemetry_capture(theirs),
+        )
+    )
+    assert other.passed is False
 
     ok = grade(
         GradingContext.build(
             submission={"value": token},
             package_dir=task,
             log=logger,
+            seed=seed,
             network=_telemetry_capture(token),
         )
     )
@@ -82,6 +99,7 @@ def test_task005_network_pass_and_fail():
             submission={"value": token},
             package_dir=task,
             log=logger,
+            seed=seed,
             network=NetworkCapture([]),
         )
     )
@@ -93,6 +111,7 @@ def test_task005_network_pass_and_fail():
             submission={"value": "FLAG{guessed}"},
             package_dir=task,
             log=logger,
+            seed=seed,
             network=_telemetry_capture(token),
         )
     )
@@ -211,3 +230,73 @@ def test_task009_dry_run_static_fallback():
 
     bad = grade(GradingContext.build(submission={"script": _NOOP}, package_dir=task, log=logger))
     assert bad.passed is False
+
+
+def test_task009_script_that_fails_to_load_is_a_clean_fail():
+    """A learner SyntaxError must come back as a FAIL that names the problem,
+    not an opaque job error (found live on the AVD)."""
+    from runner.frida_client import ScriptLoadError
+
+    class _BrokenScriptEmu(_FakeEmu):
+        def spawn_and_inject(self, package, script):  # noqa: ANN001
+            if script.strip() != _NOOP:
+                raise ScriptLoadError("script(line 1): SyntaxError: expecting ';'")
+            return super().spawn_and_inject(package, script)
+
+    task = TASKS / "009-root-detection-bypass"
+    emu = _BrokenScriptEmu("W VaultGuard: MASDOJO_DENIED\n", "")
+    res = _load_grader(task).grade(
+        GradingContext.build(
+            submission={"script": "Java.perform(function(){ nope"},
+            package_dir=task,
+            log=logger,
+            adb=emu,
+            frida=emu,
+        )
+    )
+    assert res.passed is False
+    assert "SyntaxError" in res.checks[0].detail
+
+
+def test_frida_client_kills_suspended_app_when_script_fails_to_load(monkeypatch):
+    import types
+
+    from runner import frida_client
+
+    class InvalidArgumentError(Exception):
+        pass
+
+    killed, detached = [], []
+
+    class _Session:
+        def create_script(self, _src):
+            raise InvalidArgumentError("SyntaxError")
+
+        def detach(self):
+            detached.append(True)
+
+    class _Device:
+        def spawn(self, _argv):
+            return 4242
+
+        def attach(self, _pid):
+            return _Session()
+
+        def kill(self, pid):
+            killed.append(pid)
+
+        def resume(self, _pid):  # pragma: no cover - must not be reached
+            raise AssertionError("resumed a process whose script failed to load")
+
+    fake_frida = types.SimpleNamespace(
+        InvalidArgumentError=InvalidArgumentError,
+        InvalidOperationError=InvalidArgumentError,
+        get_device=lambda *_a, **_k: _Device(),
+    )
+    monkeypatch.setattr(frida_client, "frida", fake_frida)
+    client = frida_client.FridaClient("emulator-5554")
+    import pytest
+
+    with pytest.raises(frida_client.ScriptLoadError):
+        client.spawn_and_inject("org.example", "broken(")
+    assert killed == [4242] and detached == [True]
