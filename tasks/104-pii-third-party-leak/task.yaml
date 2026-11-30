@@ -2,11 +2,11 @@ id: "104-pii-third-party-leak"
 title: "PII Leaked to a Third-Party SDK"
 module: "10"
 order_index: 1
+prereqs: [072-broken-auth-token-forgery]
 domain: "privacy"
 masvs: ["MASVS-PRIVACY-1"]
 mastg_refs: ["MASTG-TEST-0206"]  # Determining Whether Sensitive Data Is Sent to Third Parties
 difficulty: 3
-prereqs: ["021-secrets-in-prefs"]
 objective: >
   On startup VaultBank fires off several requests through the lab proxy - to
   its own backend and to third-party SDKs (ads, analytics). One of the third-

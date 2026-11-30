@@ -1,0 +1,109 @@
+# The MASDojo curriculum as one engagement.
+#
+# You are a mobile pentester hired by VaultBank (a fictional bank) to assess its
+# Android app and the API behind it before launch. The modules follow the order
+# of a real mobile assessment (OWASP MASTG): recon, reverse engineering,
+# instrumentation, getting past the app's defences, then data at rest, crypto,
+# platform, traffic, the backend, privacy, and a final chained finding.
+#
+# This file is the source of truth for ordering. Each task.yaml's `module`,
+# `order_index` and `prereqs` must match it (runner/tests/test_curriculum_integrity.py):
+# a task's prerequisite is the task before it in this list.
+
+engagement:
+  title: The VaultBank engagement
+  story: >
+    VaultBank is about to ship its new Android banking app. You have the build,
+    a rooted test phone and access to the staging API. Work through the
+    assessment the way you would on a real engagement, and turn what you find
+    into proof.
+
+modules:
+  - id: "1"
+    name: Kickoff and recon
+    story: >
+      Day one. Get your lab working, pull the build apart and map what the app
+      is made of before you touch anything else.
+    tasks: [002-lab-setup-check, 000-apk-anatomy-recon]
+
+  - id: "2"
+    name: Reverse engineering
+    story: >
+      Read the code before you run it. The build carries more than it should:
+      keys, hidden routes, and strings the developers tried to hide.
+    tasks: [001-find-hardcoded-secret, 011-hidden-endpoint-smali, 095-string-encryption-deobf]
+
+  - id: "3"
+    name: Runtime instrumentation
+    story: >
+      Static reading only goes so far. Attach to the running app and change its
+      behaviour from the inside, the skill every later phase depends on.
+    tasks: [041-hook-method-runtime-flag, 042-flip-boolean-gate]
+
+  - id: "4"
+    name: Getting past the defences
+    story: >
+      VaultBank fights back. Its protections refuse to run on your test phone,
+      detect your tools and check their own integrity. Clear them so the rest of
+      the assessment can happen.
+    tasks:
+      - 009-root-detection-bypass
+      - 093-emulator-detection-bypass
+      - 091-anti-frida-anti-debug
+      - 094-anti-debug-tracerpid
+      - 092-defeat-integrity-check
+      - 096-play-integrity-bypass
+      - 012-patch-rebuild-resign
+
+  - id: "5"
+    name: Data on the device
+    story: >
+      With the app under your control, look at what it leaves behind on the
+      phone: preferences, logs and backups.
+    tasks: [021-secrets-in-prefs, 022-sensitive-data-in-logs, 023-adb-backup-extraction]
+
+  - id: "6"
+    name: Cryptography
+    story: >
+      Some of that data is encrypted. Find out whether the encryption actually
+      protects anything.
+    tasks: [031-decrypt-recovered-key, 032-break-weak-crypto]
+
+  - id: "7"
+    name: Platform and components
+    story: >
+      What does the app expose to the rest of the phone? Exported screens,
+      providers, receivers and its WebView bridge.
+    tasks:
+      - 081-exported-component-deeplink
+      - 082-webview-jsbridge-exploit
+      - 083-leaky-content-provider
+      - 084-confused-deputy-privesc
+
+  - id: "8"
+    name: Intercepting traffic
+    story: >
+      Get between the app and its servers. Deal with certificate pinning, then
+      read what crosses the wire, including VaultBank's Pulse companion app.
+    tasks: [061-bypass-ssl-pinning, 051-cleartext-traffic-leak, 005-intercept-api-call]
+
+  - id: "9"
+    name: The backend API
+    story: >
+      The traffic leads to the staging API. Test whether it trusts the app more
+      than it should.
+    tasks: [071-idor-backend, 072-broken-auth-token-forgery]
+
+  - id: "10"
+    name: Privacy
+    story: >
+      Check who else receives VaultBank customers' data: the third-party SDKs
+      bundled into the app.
+    tasks: [104-pii-third-party-leak]
+
+  - id: "11"
+    name: Capstone
+    story: >
+      Bring the engagement together: chain your findings into one end-to-end
+      result for the report.
+    tasks: [101-full-chain]

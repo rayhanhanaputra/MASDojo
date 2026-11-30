@@ -52,9 +52,18 @@ class SkillNode(BaseModel):
     attempts: int
 
 
+class ModuleInfo(BaseModel):
+    id: str
+    name: str
+    story: str
+
+
 class SkillMap(BaseModel):
     nodes: list[SkillNode]
     recommended_task_id: str | None
+    # The engagement story and its chapters (tasks/curriculum.yaml).
+    engagement: dict[str, str] = {}
+    modules: list[ModuleInfo] = []
 
 
 class ArtifactEntry(BaseModel):

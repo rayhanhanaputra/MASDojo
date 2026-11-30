@@ -1,13 +1,13 @@
 id: "001-find-hardcoded-secret"
 title: "Find the Hardcoded API Secret"
-module: "1"
+module: "2"
 order_index: 1
+prereqs: [000-apk-anatomy-recon]
 domain: "static-re"
 masvs: ["MASVS-STORAGE-1"]
 
 mastg_refs: ["MASTG-TECH-0023"]  # "Reviewing decompiled Java/Kotlin code"
 difficulty: 1
-prereqs: ["000-apk-anatomy-recon"]
 objective: >
   VaultBank talks to its backend with an API key the developers hardcoded into
   the binary. Your lab workspace holds YOUR copy of the app (MASDojo-yours.apk),

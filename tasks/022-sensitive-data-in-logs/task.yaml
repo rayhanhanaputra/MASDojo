@@ -1,15 +1,14 @@
 id: 022-sensitive-data-in-logs
 title: Sensitive Data in Logs
-module: '2'
+module: "5"
 order_index: 2
+prereqs: [021-secrets-in-prefs]
 domain: storage
 masvs:
 - MASVS-STORAGE-2
 mastg_refs:
 - MASTG-TECH-0021
 difficulty: 2
-prereqs:
-- 000-apk-anatomy-recon
 objective: >
   VaultBank's app is chatty in logcat. Somewhere in the noise, a debug HTTP
   logger printed an Authorization header it never should have. Dump the device log

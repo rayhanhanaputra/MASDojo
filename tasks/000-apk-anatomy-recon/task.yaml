@@ -1,14 +1,14 @@
 id: 000-apk-anatomy-recon
 title: APK Anatomy & Recon
-module: '0'
-order_index: 1
+module: "1"
+order_index: 2
+prereqs: [002-lab-setup-check]
 domain: foundations
 masvs:
 - MASVS-CODE
 mastg_refs:
 - MASTG-TECH-0007
 difficulty: 1
-prereqs: []
 objective: >
   First contact with VaultBank. In the lab terminal, pull the installed APK off
   the device (`pm path`, `adb pull`), decode it with `apktool d`, and map its

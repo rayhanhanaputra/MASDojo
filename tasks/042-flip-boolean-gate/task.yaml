@@ -1,15 +1,14 @@
 id: 042-flip-boolean-gate
 title: Flip a Boolean Gate
-module: '4'
+module: "3"
 order_index: 2
+prereqs: [041-hook-method-runtime-flag]
 domain: rasp-bypass
 masvs:
 - MASVS-RESILIENCE-1
 mastg_refs:
 - MASTG-TECH-0043
 difficulty: 3
-prereqs:
-- 041-hook-method-runtime-flag
 objective: >
   VaultBank's premium feature is gated by a single client-side boolean,
   FeatureGate.isUnlocked(), which always returns false. Write a Frida hook that

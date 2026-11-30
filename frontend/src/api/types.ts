@@ -172,9 +172,17 @@ export interface SkillNode {
   attempts: number;
 }
 
+export interface ModuleInfo {
+  id: string;
+  name: string;
+  story: string;
+}
+
 export interface SkillMap {
   nodes: SkillNode[];
   recommended_task_id: string | null;
+  engagement: { title?: string; story?: string };
+  modules: ModuleInfo[];
 }
 
 export interface CheckResult {

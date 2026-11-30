@@ -144,3 +144,22 @@ def test_lab_missions_are_well_formed():
             if s.get("check"):
                 assert s["check"].get("type") in checks, f"{lab}: bad check {s['check']}"
         assert (steps[-1].get("check") or {}).get("type") == "solved", f"{lab}: last step must be the submission"
+
+
+def test_curriculum_yaml_is_the_source_of_order():
+    """tasks/curriculum.yaml lists every task once, and each task.yaml agrees with it."""
+    import yaml
+
+    cur = yaml.safe_load((TASKS / "curriculum.yaml").read_text())
+    listed = [t for m in cur["modules"] for t in m["tasks"]]
+    on_disk = sorted(p.parent.name for p in TASKS.glob("[0-9]*/task.yaml"))
+    assert sorted(listed) == on_disk, "curriculum.yaml must list every task exactly once"
+    prev = None
+    for m in cur["modules"]:
+        assert m.get("name") and m.get("story"), f"module {m['id']} needs a name and a story"
+        for i, tid in enumerate(m["tasks"], start=1):
+            meta = yaml.safe_load((TASKS / tid / "task.yaml").read_text())
+            assert str(meta["module"]) == m["id"], f"{tid}: module {meta['module']} != {m['id']}"
+            assert meta["order_index"] == i, f"{tid}: order_index {meta['order_index']} != {i}"
+            assert meta.get("prereqs", []) == ([prev] if prev else []), f"{tid}: prereq should be {prev}"
+            prev = tid

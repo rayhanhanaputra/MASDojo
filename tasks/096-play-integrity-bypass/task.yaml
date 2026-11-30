@@ -1,15 +1,14 @@
 id: 096-play-integrity-bypass
 title: Forge a Play-Integrity / Attestation Verdict
-module: '9'
-order_index: 7
+module: "4"
+order_index: 6
+prereqs: [092-defeat-integrity-check]
 domain: rasp-bypass
 masvs:
 - MASVS-RESILIENCE-1
 mastg_refs:
 - MASTG-TECH-0043
 difficulty: 5
-prereqs:
-- 092-defeat-integrity-check
 objective: >
   VaultBank guards its highest-value reward behind a Play-Integrity /
   SafetyNet-style attestation verdict - but it trusts a verdict it computes

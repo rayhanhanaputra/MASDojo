@@ -1,15 +1,14 @@
 id: 084-confused-deputy-privesc
 title: Confused-Deputy Privilege Re-Delegation
-module: '8'
+module: "7"
 order_index: 4
+prereqs: [083-leaky-content-provider]
 domain: platform
 masvs:
 - MASVS-PLATFORM-1
 mastg_refs:
 - MASTG-TECH-0029
 difficulty: 3
-prereqs:
-- 081-exported-component-deeplink
 objective: >
   VaultBank ships a "privilege helper" broadcast receiver that mints an
   elevation grant. Pull the installed APK and use its manifest and code to

@@ -1,7 +1,8 @@
 id: 101-full-chain
 title: Full Chain Capstone
-module: '11'
+module: "11"
 order_index: 1
+prereqs: [104-pii-third-party-leak]
 domain: capstone
 masvs:
 - MASVS-STORAGE-1
@@ -11,11 +12,6 @@ masvs:
 mastg_refs:
 - MASTG-TECH-0011
 difficulty: 5
-prereqs:
-- 012-patch-rebuild-resign
-- 021-secrets-in-prefs
-- 061-bypass-ssl-pinning
-- 071-idor-backend
 objective: >
   The capstone. Your client wants the VaultBank "master vault" reached. It sits
   behind the live API (http://localhost:8091) at /admin/vault and is released only

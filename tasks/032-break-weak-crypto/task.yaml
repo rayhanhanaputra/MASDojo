@@ -1,7 +1,8 @@
 id: 032-break-weak-crypto
 title: Break Weak Crypto
-module: '3'
+module: "6"
 order_index: 2
+prereqs: [031-decrypt-recovered-key]
 domain: crypto
 masvs:
 - MASVS-CRYPTO-1
@@ -9,8 +10,6 @@ masvs:
 mastg_refs:
 - MASTG-TECH-0023
 difficulty: 3
-prereqs:
-- 031-decrypt-recovered-key
 objective: >
   VaultBank encrypts a value with AES in ECB mode under a key hardcoded in the
   app (both are the flaw: ECB leaks structure, and a baked-in key means anyone

@@ -10,7 +10,8 @@ from app.api.deps import get_current_user, has_min_role
 from app.db.session import get_db
 from app.models.progress import Progress
 from app.models.user import User
-from app.schemas.task import SkillMap, SkillNode
+from app.schemas.task import ModuleInfo, SkillMap, SkillNode
+from app.services.curriculum import load_curriculum
 from app.services.pathway import PathwayEngine
 
 router = APIRouter(prefix="/pathway", tags=["pathway"])
@@ -50,7 +51,10 @@ def skill_map(
         )
         for t, state in nodes
     ]
+    cur = load_curriculum()
     return SkillMap(
         nodes=skill_nodes,
         recommended_task_id=recommended.id if recommended else None,
+        engagement=cur["engagement"],
+        modules=[ModuleInfo(**m) for m in cur["modules"]],
     )

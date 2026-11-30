@@ -1,15 +1,14 @@
 id: 002-lab-setup-check
 title: Lab Setup Check
-module: '0'
-order_index: 2
+module: "1"
+order_index: 1
+prereqs: []
 domain: foundations
 masvs:
 - MASVS-CODE
 mastg_refs:
 - MASTG-TECH-0001
 difficulty: 1
-prereqs:
-- 000-apk-anatomy-recon
 objective: >
   Before any real work, prove your lab is wired up: adb reaches the (rooted)
   emulator, frida-server responds, and the phone's traffic routes through your

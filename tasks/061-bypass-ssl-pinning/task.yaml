@@ -1,7 +1,8 @@
 id: 061-bypass-ssl-pinning
 title: Bypass SSL Pinning
-module: '6'
+module: "8"
 order_index: 1
+prereqs: [084-confused-deputy-privesc]
 domain: rasp-bypass
 masvs:
 - MASVS-NETWORK-2
@@ -9,9 +10,6 @@ masvs:
 mastg_refs:
 - MASTG-TECH-0012
 difficulty: 4
-prereqs:
-- 041-hook-method-runtime-flag
-- 005-intercept-api-call
 objective: >
   VaultBank pins its server certificate and refuses to proceed when the presented
   certificate doesn't match the pin (as happens behind any intercepting proxy).

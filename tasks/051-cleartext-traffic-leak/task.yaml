@@ -1,7 +1,8 @@
 id: 051-cleartext-traffic-leak
 title: Cleartext Traffic Leak
-module: '5'
+module: "8"
 order_index: 2
+prereqs: [061-bypass-ssl-pinning]
 domain: network
 masvs:
 - MASVS-NETWORK-1
@@ -9,8 +10,6 @@ masvs:
 mastg_refs:
 - MASTG-TECH-0011
 difficulty: 3
-prereqs:
-- 005-intercept-api-call
 objective: >
   Launch VaultBank behind the lab proxy and triage its startup traffic in HTTP
   history. Most requests ride HTTPS (you only see CONNECT tunnels), but one

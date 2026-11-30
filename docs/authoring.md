@@ -54,6 +54,14 @@ launch_activity: ".MainActivity"
 interaction_wait_sec: 15      # network_assert: how long to observe traffic
 ```
 
+Ordering lives in `tasks/curriculum.yaml`, not in each task: it tells the
+curriculum as one engagement (VaultBank's assessment) in the order of a real
+mobile test (recon, reverse engineering, instrumentation, defences, data at
+rest, crypto, platform, traffic, backend, privacy, capstone), with a short
+story per phase. Add your task to a phase there, then set the task's `module`,
+`order_index` and `prereqs` to match (the prerequisite is the task before it);
+`runner/tests/test_curriculum_integrity.py` checks they agree.
+
 The seeder auto-detects `grader_status`: a `grader/grade.py` still containing the
 `TODO: implement grader` sentinel is treated as a scaffold; otherwise it's marked
 `implemented`. You can also set `grader_status` explicitly.

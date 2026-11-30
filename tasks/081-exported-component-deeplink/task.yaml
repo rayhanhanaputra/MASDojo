@@ -1,15 +1,14 @@
 id: 081-exported-component-deeplink
 title: Exported Component / Deep Link Abuse
-module: '8'
+module: "7"
 order_index: 1
+prereqs: [032-break-weak-crypto]
 domain: platform
 masvs:
 - MASVS-PLATFORM-1
 mastg_refs:
 - MASTG-TECH-0029
 difficulty: 4
-prereqs:
-- 000-apk-anatomy-recon
 objective: >
   VaultBank has an admin console that should only appear after login. Pull the
   installed APK and use its manifest to show the activity is exported with a

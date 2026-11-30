@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/endpoints";
-import type { SkillMap, SkillNode, SuccessType } from "../api/types";
+import type { ModuleInfo, SkillMap, SkillNode, SuccessType } from "../api/types";
 import { domainName, ErrorText, Skeleton } from "../components/ui";
 
 const KIND: Record<SuccessType, string> = {
@@ -10,22 +10,6 @@ const KIND: Record<SuccessType, string> = {
   frida_assert: "Frida",
   network_assert: "Network",
   patch_assert: "Patch",
-};
-
-// One name per module (several modules share a domain, e.g. resilience).
-const MODULE_NAMES: Record<string, string> = {
-  "0": "Foundations",
-  "1": "Static analysis",
-  "2": "Local storage",
-  "3": "Cryptography",
-  "4": "Runtime hooking",
-  "5": "Network",
-  "6": "TLS pinning",
-  "7": "API",
-  "8": "Platform",
-  "9": "Anti-tamper & RASP",
-  "10": "Privacy",
-  "11": "Capstone",
 };
 
 export function DashboardPage() {
@@ -52,13 +36,13 @@ export function DashboardPage() {
       {/* hero */}
       <section className="grid items-center gap-10 pt-4 md:grid-cols-[minmax(0,1fr)_auto]">
         <div className="max-w-xl">
-          <p className="text-xs tracking-wide text-phosphor/80">OWASP MASVS · MASTG</p>
+          <p className="text-xs tracking-wide text-phosphor/80">{map.engagement.title || "OWASP MASVS · MASTG"}</p>
           <h1 className="mt-3 text-4xl font-semibold leading-[1.1] tracking-tight text-zinc-50 sm:text-5xl">
             Break real Android apps.
           </h1>
           <p className="mt-4 text-base leading-relaxed text-zinc-400">
-            {total} hands-on labs on a live device, with a terminal and an intercepting proxy. Every answer is
-            graded on the emulator.
+            {map.engagement.story ||
+              `${total} hands-on labs on a live device, with a terminal and an intercepting proxy.`}
           </p>
           {next && (
             <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -66,7 +50,7 @@ export function DashboardPage() {
                 {solved.length ? "Continue" : "Start"}: {next.title}
               </Link>
               <a href="#curriculum" className="rounded-md px-4 py-2.5 text-sm text-zinc-400 transition-colors hover:text-zinc-100">
-                All labs ↓
+                See the plan ↓
               </a>
             </div>
           )}
@@ -76,7 +60,7 @@ export function DashboardPage() {
           <Ring value={solved.length} total={total} />
           <dl className="grid grid-cols-2 gap-x-8 gap-y-1 text-right">
             <dt className="text-xs text-zinc-500">Points</dt>
-            <dt className="text-xs text-zinc-500">Modules</dt>
+            <dt className="text-xs text-zinc-500">Phases</dt>
             <dd className="text-lg tabular-nums text-zinc-100">{points}</dd>
             <dd className="text-lg tabular-nums text-zinc-100">
               {modulesDone}
@@ -86,17 +70,23 @@ export function DashboardPage() {
         </div>
       </section>
 
-      {/* curriculum */}
+      {/* the engagement, chapter by chapter */}
       <section id="curriculum" className="scroll-mt-20">
-        <div className="mb-5 flex items-baseline justify-between">
-          <h2 className="text-sm font-medium text-zinc-300">Curriculum</h2>
-          <span className="text-xs text-zinc-600">{modules.length} modules</span>
+        <div className="mb-6 flex items-baseline justify-between">
+          <h2 className="text-sm font-medium text-zinc-300">The assessment</h2>
+          <span className="text-xs text-zinc-600">{modules.length} phases</span>
         </div>
-        <div className="gap-4 md:columns-2 xl:columns-3">
+        <ol className="space-y-3">
           {modules.map(([id, nodes]) => (
-            <ModuleCard key={id} id={id} nodes={nodes} nextId={map.recommended_task_id} />
+            <Chapter
+              key={id}
+              info={map.modules.find((m) => m.id === String(Number(id)))}
+              id={id}
+              nodes={nodes}
+              nextId={map.recommended_task_id}
+            />
           ))}
-        </div>
+        </ol>
       </section>
     </div>
   );
@@ -132,28 +122,47 @@ function Ring({ value, total }: { value: number; total: number }) {
   );
 }
 
-function ModuleCard({ id, nodes, nextId }: { id: string; nodes: SkillNode[]; nextId: string | null }) {
+function Chapter({
+  info,
+  id,
+  nodes,
+  nextId,
+}: {
+  info?: ModuleInfo;
+  id: string;
+  nodes: SkillNode[];
+  nextId: string | null;
+}) {
   const done = nodes.filter((n) => n.state === "passed").length;
+  const complete = done === nodes.length;
+  const current = nodes.some((n) => n.id === nextId);
   return (
-    <section
-      aria-labelledby={`module-${id}`}
-      className="mb-4 break-inside-avoid overflow-hidden rounded-xl border border-white/[0.06] bg-ink-900/70 backdrop-blur-sm"
+    <li
+      className={`grid gap-x-8 gap-y-3 rounded-xl border p-5 backdrop-blur-sm md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] ${
+        current ? "border-phosphor/30 bg-ink-900/80" : "border-white/[0.06] bg-ink-900/60"
+      }`}
     >
-      <header className="px-4 pb-3 pt-4">
-        <div className="flex items-baseline justify-between">
-          <h3 id={`module-${id}`} className="text-sm font-medium text-zinc-100">
-            <span className="mr-2 font-mono text-xs text-zinc-600">{id.padStart(2, "0")}</span>
-            {MODULE_NAMES[String(Number(id))] ?? domainName(nodes[0]?.domain ?? "")}
-          </h3>
-          <span className="text-xs tabular-nums text-zinc-500">
+      <div>
+        <div className="flex items-center gap-3">
+          <span
+            className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border font-mono text-xs ${
+              complete
+                ? "border-phosphor bg-phosphor text-ink-950"
+                : current
+                  ? "border-phosphor text-phosphor"
+                  : "border-white/10 text-zinc-500"
+            }`}
+          >
+            {complete ? "✓" : Number(id)}
+          </span>
+          <h3 className="text-[15px] font-medium text-zinc-100">{info?.name ?? domainName(nodes[0]?.domain ?? "")}</h3>
+          <span className="ml-auto text-xs tabular-nums text-zinc-600 md:hidden">
             {done}/{nodes.length}
           </span>
         </div>
-        <div className="mt-3 h-px bg-white/[0.06]">
-          <div className="h-px bg-phosphor transition-all duration-500" style={{ width: `${(done / nodes.length) * 100}%` }} />
-        </div>
-      </header>
-      <ul className="pb-1.5">
+        {info?.story && <p className="mt-2.5 pl-10 text-[13px] leading-relaxed text-zinc-500">{info.story}</p>}
+      </div>
+      <ul className="md:border-l md:border-white/[0.06] md:pl-6">
         {nodes.map((n) => {
           const passed = n.state === "passed";
           const isNext = n.id === nextId;
@@ -161,7 +170,7 @@ function ModuleCard({ id, nodes, nextId }: { id: string; nodes: SkillNode[]; nex
             <li key={n.id}>
               <Link
                 to={`/tasks/${n.id}`}
-                className="group flex items-center gap-3 px-4 py-2 transition-colors hover:bg-white/[0.03]"
+                className="group -mx-2 flex items-center gap-3 rounded-md px-2 py-1.5 transition-colors hover:bg-white/[0.03]"
               >
                 <span
                   aria-label={passed ? "solved" : isNext ? "next" : "not solved"}
@@ -171,12 +180,13 @@ function ModuleCard({ id, nodes, nextId }: { id: string; nodes: SkillNode[]; nex
                 />
                 <span
                   className={`min-w-0 flex-1 truncate text-[13px] ${
-                    passed ? "text-zinc-500" : "text-zinc-300 group-hover:text-zinc-50"
+                    passed ? "text-zinc-500" : isNext ? "text-zinc-50" : "text-zinc-300 group-hover:text-zinc-50"
                   }`}
                 >
                   {n.title}
                 </span>
-                <span className="text-[11px] text-zinc-600 group-hover:text-zinc-400">
+                {isNext && <span className="text-[11px] text-phosphor">Next</span>}
+                <span className="w-14 text-right text-[11px] text-zinc-600 group-hover:text-zinc-400">
                   {passed ? `${n.best_score} pts` : KIND[n.success_type]}
                 </span>
               </Link>
@@ -184,7 +194,7 @@ function ModuleCard({ id, nodes, nextId }: { id: string; nodes: SkillNode[]; nex
           );
         })}
       </ul>
-    </section>
+    </li>
   );
 }
 
@@ -200,9 +210,9 @@ function DashboardSkeleton() {
         </div>
         <Skeleton className="hidden h-36 w-36 rounded-full md:block" />
       </div>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="space-y-3">
         {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-44 w-full rounded-xl" />
+          <Skeleton key={i} className="h-32 w-full rounded-xl" />
         ))}
       </div>
     </div>

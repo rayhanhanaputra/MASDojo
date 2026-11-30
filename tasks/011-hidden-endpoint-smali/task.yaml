@@ -1,15 +1,14 @@
 id: 011-hidden-endpoint-smali
 title: Hidden Endpoint in smali
-module: '1'
+module: "2"
 order_index: 2
+prereqs: [001-find-hardcoded-secret]
 domain: static-re
 masvs:
 - MASVS-CODE
 mastg_refs:
 - MASTG-TECH-0017
 difficulty: 2
-prereqs:
-- 001-find-hardcoded-secret
 objective: >
   You're assessing VaultBank for a client. The UI only exposes customer
   features, but you suspect a hidden admin route. Pull the APK from the device and

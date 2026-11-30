@@ -1,15 +1,14 @@
 id: 041-hook-method-runtime-flag
 title: Hook a Method to Reveal a Runtime Flag
-module: '4'
+module: "3"
 order_index: 1
+prereqs: [095-string-encryption-deobf]
 domain: rasp-bypass
 masvs:
 - MASVS-RESILIENCE-1
 mastg_refs:
 - MASTG-TECH-0043
 difficulty: 3
-prereqs:
-- 000-apk-anatomy-recon
 objective: >
   VaultBank's dashboard computes a reward token at runtime but never renders it
   (only its length is logged). Decompile MASDojo.apk, find the method that

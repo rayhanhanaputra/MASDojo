@@ -1,7 +1,8 @@
 id: 012-patch-rebuild-resign
 title: Patch, Rebuild & Resign
-module: '1'
-order_index: 3
+module: "4"
+order_index: 7
+prereqs: [096-play-integrity-bypass]
 domain: static-re
 masvs:
 - MASVS-CODE
@@ -9,8 +10,6 @@ masvs:
 mastg_refs:
 - MASTG-TECH-0004
 difficulty: 2
-prereqs:
-- 011-hidden-endpoint-smali
 objective: >
   VaultBank's premium ledger is gated by a single client-side boolean
   (DashboardActivity.isPremiumUser, always false). Decompile MASDojo.apk to smali,
