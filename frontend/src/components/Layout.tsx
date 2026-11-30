@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { Wordmark } from "./ui";
+import { Backdrop } from "./Backdrop";
 
 const BASE_NAV = [
   { to: "/", label: "Skill map", end: true },
@@ -29,9 +30,10 @@ export function Layout() {
   ];
 
   return (
-    <div className="flex min-h-full flex-col">
-      <header className="sticky top-0 z-20 border-b border-ink-500/60 bg-ink-900">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-2.5">
+    <div className="relative isolate flex min-h-full flex-col">
+      <Backdrop />
+      <header className="sticky top-0 z-20 border-b border-white/[0.06] bg-ink-950/70 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-2.5">
           <Link to="/" className="rounded-md" aria-label="MASDojo home">
             <Wordmark size="sm" />
           </Link>
@@ -67,7 +69,7 @@ export function Layout() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-16 pt-10">
         <Outlet />
       </main>
     </div>

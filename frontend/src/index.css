@@ -63,15 +63,7 @@
     color-scheme: dark;
   }
   body {
-    @apply bg-ink-900 text-zinc-200 font-sans antialiased;
-    /* A single faint blueprint grid — no glow pool, no scanlines. */
-    background-image:
-      linear-gradient(rgba(57, 255, 139, 0.022) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(57, 255, 139, 0.022) 1px, transparent 1px);
-    background-size:
-      32px 32px,
-      32px 32px;
-    background-attachment: fixed;
+    @apply bg-ink-950 text-zinc-200 font-sans antialiased;
   }
   ::selection {
     background: rgba(57, 255, 139, 0.28);

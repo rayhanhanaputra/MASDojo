@@ -12,6 +12,22 @@ const KIND: Record<SuccessType, string> = {
   patch_assert: "Patch",
 };
 
+// One name per module (several modules share a domain, e.g. resilience).
+const MODULE_NAMES: Record<string, string> = {
+  "0": "Foundations",
+  "1": "Static analysis",
+  "2": "Local storage",
+  "3": "Cryptography",
+  "4": "Runtime hooking",
+  "5": "Network",
+  "6": "TLS pinning",
+  "7": "API",
+  "8": "Platform",
+  "9": "Anti-tamper & RASP",
+  "10": "Privacy",
+  "11": "Capstone",
+};
+
 export function DashboardPage() {
   const [map, setMap] = useState<SkillMap | null>(null);
   const [error, setError] = useState("");
@@ -25,118 +41,170 @@ export function DashboardPage() {
   if (error) return <ErrorText>{error}</ErrorText>;
   if (!map) return <DashboardSkeleton />;
 
-  const passed = map.nodes.filter((n) => n.state === "passed").length;
+  const solved = map.nodes.filter((n) => n.state === "passed");
   const total = map.nodes.length;
+  const points = solved.reduce((s, n) => s + n.best_score, 0);
+  const modulesDone = modules.filter(([, ns]) => ns.every((n) => n.state === "passed")).length;
   const next = map.nodes.find((n) => n.id === map.recommended_task_id) ?? null;
 
   return (
-    <div className="space-y-8">
-      <div className="flex items-end justify-between gap-6">
-        <h1 className="text-xl font-semibold text-zinc-50">Skill map</h1>
-        <div className="w-48">
-          <div className="flex justify-between text-xs text-zinc-500">
-            <span>Progress</span>
-            <span className="tabular-nums">
-              <span className="text-zinc-200">{passed}</span> / {total}
-            </span>
-          </div>
-          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-ink-600">
-            <div className="h-full bg-phosphor transition-all duration-500" style={{ width: `${total ? (passed / total) * 100 : 0}%` }} />
-          </div>
+    <div className="space-y-16">
+      {/* hero */}
+      <section className="grid items-center gap-10 pt-4 md:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="max-w-xl">
+          <p className="text-xs tracking-wide text-phosphor/80">OWASP MASVS · MASTG</p>
+          <h1 className="mt-3 text-4xl font-semibold leading-[1.1] tracking-tight text-zinc-50 sm:text-5xl">
+            Break real Android apps.
+          </h1>
+          <p className="mt-4 text-base leading-relaxed text-zinc-400">
+            {total} hands-on labs on a live device, with a terminal and an intercepting proxy. Every answer is
+            graded on the emulator.
+          </p>
+          {next && (
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Link to={`/tasks/${next.id}`} className="btn-primary px-5 py-2.5">
+                {solved.length ? "Continue" : "Start"}: {next.title}
+              </Link>
+              <a href="#curriculum" className="rounded-md px-4 py-2.5 text-sm text-zinc-400 transition-colors hover:text-zinc-100">
+                All labs ↓
+              </a>
+            </div>
+          )}
         </div>
-      </div>
 
-      {next && (
-        <Link
-          to={`/tasks/${next.id}`}
-          className="group flex items-center justify-between gap-4 rounded-lg border border-phosphor/30 bg-ink-900 px-5 py-4 transition-colors hover:border-phosphor/60"
-        >
-          <div className="min-w-0">
-            <p className="text-xs text-zinc-500">{passed ? "Continue" : "Start here"}</p>
-            <p className="mt-0.5 truncate text-base font-medium text-zinc-50">{next.title}</p>
-          </div>
-          <span className="btn-primary shrink-0">Open lab</span>
-        </Link>
-      )}
+        <div className="flex items-center gap-8 md:flex-col md:items-end md:gap-6">
+          <Ring value={solved.length} total={total} />
+          <dl className="grid grid-cols-2 gap-x-8 gap-y-1 text-right">
+            <dt className="text-xs text-zinc-500">Points</dt>
+            <dt className="text-xs text-zinc-500">Modules</dt>
+            <dd className="text-lg tabular-nums text-zinc-100">{points}</dd>
+            <dd className="text-lg tabular-nums text-zinc-100">
+              {modulesDone}
+              <span className="text-zinc-600">/{modules.length}</span>
+            </dd>
+          </dl>
+        </div>
+      </section>
 
-      <div className="space-y-6">
-        {modules.map(([moduleId, nodes]) => (
-          <Module key={moduleId} moduleId={moduleId} nodes={nodes} nextId={map.recommended_task_id} />
-        ))}
+      {/* curriculum */}
+      <section id="curriculum" className="scroll-mt-20">
+        <div className="mb-5 flex items-baseline justify-between">
+          <h2 className="text-sm font-medium text-zinc-300">Curriculum</h2>
+          <span className="text-xs text-zinc-600">{modules.length} modules</span>
+        </div>
+        <div className="gap-4 md:columns-2 xl:columns-3">
+          {modules.map(([id, nodes]) => (
+            <ModuleCard key={id} id={id} nodes={nodes} nextId={map.recommended_task_id} />
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Ring({ value, total }: { value: number; total: number }) {
+  const r = 52;
+  const c = 2 * Math.PI * r;
+  const pct = total ? value / total : 0;
+  return (
+    <div className="relative h-36 w-36 shrink-0" role="img" aria-label={`${value} of ${total} labs solved`}>
+      <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
+        <circle cx="60" cy="60" r={r} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="6" />
+        <circle
+          cx="60"
+          cy="60"
+          r={r}
+          fill="none"
+          stroke="#39ff8b"
+          strokeWidth="6"
+          strokeLinecap="round"
+          strokeDasharray={`${c * pct} ${c}`}
+          className="transition-[stroke-dasharray] duration-700"
+        />
+      </svg>
+      <div className="absolute inset-0 grid place-items-center text-center">
+        <div>
+          <p className="text-3xl font-semibold tabular-nums text-zinc-50">{value}</p>
+          <p className="text-xs text-zinc-500">of {total} solved</p>
+        </div>
       </div>
     </div>
   );
 }
 
-function Module({ moduleId, nodes, nextId }: { moduleId: string; nodes: SkillNode[]; nextId: string | null }) {
-  const cleared = nodes.filter((n) => n.state === "passed").length;
+function ModuleCard({ id, nodes, nextId }: { id: string; nodes: SkillNode[]; nextId: string | null }) {
+  const done = nodes.filter((n) => n.state === "passed").length;
   return (
-    <section aria-labelledby={`module-${moduleId}`}>
-      <div className="mb-2 flex items-baseline justify-between px-1">
-        <h2 id={`module-${moduleId}`} className="text-sm text-zinc-300">
-          <span className="mr-2 tabular-nums text-zinc-600">{moduleId.padStart(2, "0")}</span>
-          {domainName(nodes[0]?.domain ?? "")}
-        </h2>
-        <span className="text-xs tabular-nums text-zinc-600">
-          {cleared}/{nodes.length}
-        </span>
-      </div>
-      <ul className="overflow-hidden rounded-lg border border-ink-500/60 bg-ink-900">
-        {nodes.map((n) => (
-          <Row key={n.id} node={n} isNext={n.id === nextId} />
-        ))}
+    <section
+      aria-labelledby={`module-${id}`}
+      className="mb-4 break-inside-avoid overflow-hidden rounded-xl border border-white/[0.06] bg-ink-900/70 backdrop-blur-sm"
+    >
+      <header className="px-4 pb-3 pt-4">
+        <div className="flex items-baseline justify-between">
+          <h3 id={`module-${id}`} className="text-sm font-medium text-zinc-100">
+            <span className="mr-2 font-mono text-xs text-zinc-600">{id.padStart(2, "0")}</span>
+            {MODULE_NAMES[String(Number(id))] ?? domainName(nodes[0]?.domain ?? "")}
+          </h3>
+          <span className="text-xs tabular-nums text-zinc-500">
+            {done}/{nodes.length}
+          </span>
+        </div>
+        <div className="mt-3 h-px bg-white/[0.06]">
+          <div className="h-px bg-phosphor transition-all duration-500" style={{ width: `${(done / nodes.length) * 100}%` }} />
+        </div>
+      </header>
+      <ul className="pb-1.5">
+        {nodes.map((n) => {
+          const passed = n.state === "passed";
+          const isNext = n.id === nextId;
+          return (
+            <li key={n.id}>
+              <Link
+                to={`/tasks/${n.id}`}
+                className="group flex items-center gap-3 px-4 py-2 transition-colors hover:bg-white/[0.03]"
+              >
+                <span
+                  aria-label={passed ? "solved" : isNext ? "next" : "not solved"}
+                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                    passed ? "bg-phosphor" : isNext ? "animate-pulse bg-phosphor/70" : "bg-zinc-700"
+                  }`}
+                />
+                <span
+                  className={`min-w-0 flex-1 truncate text-[13px] ${
+                    passed ? "text-zinc-500" : "text-zinc-300 group-hover:text-zinc-50"
+                  }`}
+                >
+                  {n.title}
+                </span>
+                <span className="text-[11px] text-zinc-600 group-hover:text-zinc-400">
+                  {passed ? `${n.best_score} pts` : KIND[n.success_type]}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
 }
 
-function Row({ node, isNext }: { node: SkillNode; isNext: boolean }) {
-  const passed = node.state === "passed";
-  return (
-    <li className="border-t border-ink-500/40 first:border-t-0">
-      <Link
-        to={`/tasks/${node.id}`}
-        className="group flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-ink-800"
-      >
-        <span
-          aria-label={passed ? "solved" : "not solved"}
-          className={`grid h-4 w-4 shrink-0 place-items-center rounded-full border text-[9px] ${
-            passed ? "border-phosphor bg-phosphor text-ink-950" : isNext ? "border-phosphor" : "border-ink-300"
-          }`}
-        >
-          {passed ? "✓" : ""}
-        </span>
-        <span className={`min-w-0 flex-1 truncate text-sm ${passed ? "text-zinc-400" : "text-zinc-100"}`}>
-          {node.title}
-        </span>
-        {isNext && <span className="text-xs text-phosphor">Next</span>}
-        <span className="w-16 text-right text-xs text-zinc-500">{KIND[node.success_type]}</span>
-        <span className="w-14 text-right text-xs tabular-nums">
-          {passed ? (
-            <span className="text-phosphor">{node.best_score} pts</span>
-          ) : (
-            <span className="text-zinc-600 transition-colors group-hover:text-zinc-300">→</span>
-          )}
-        </span>
-      </Link>
-    </li>
-  );
-}
-
 function DashboardSkeleton() {
   return (
-    <div className="space-y-8" role="status" aria-label="loading skill map">
-      <div className="flex items-end justify-between">
-        <Skeleton className="h-6 w-32" />
-        <Skeleton className="h-4 w-48" />
-      </div>
-      <Skeleton className="h-16 w-full" />
-      {[0, 1].map((i) => (
-        <div key={i} className="space-y-2">
-          <Skeleton className="h-3.5 w-40" />
-          <Skeleton className="h-28 w-full" />
+    <div className="space-y-16 pt-4" role="status" aria-label="loading">
+      <div className="flex justify-between gap-10">
+        <div className="w-full max-w-xl space-y-4">
+          <Skeleton className="h-3 w-32" />
+          <Skeleton className="h-12 w-4/5" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-10 w-64" />
         </div>
-      ))}
+        <Skeleton className="hidden h-36 w-36 rounded-full md:block" />
+      </div>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-44 w-full rounded-xl" />
+        ))}
+      </div>
     </div>
   );
 }
