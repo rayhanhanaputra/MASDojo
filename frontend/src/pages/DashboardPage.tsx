@@ -143,7 +143,7 @@ function Chapter({
   const current = nodes.some((n) => n.id === nextId);
   return (
     <li
-      className={`grid gap-x-8 gap-y-3 rounded-xl border p-5 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] ${
+      className={`grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-3 rounded-xl border p-4 sm:p-5 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] ${
         current ? "border-phosphor/30 bg-ink-900" : "border-white/[0.06] bg-ink-900/90"
       }`}
     >

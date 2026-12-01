@@ -67,7 +67,7 @@ export function ReportPage() {
   return (
     <article className="mx-auto max-w-4xl space-y-12 print:max-w-none print:space-y-8 print:text-black">
       <header className="space-y-6 border-b border-white/[0.07] pb-10 print:border-zinc-300">
-        <div className="flex items-start justify-between gap-6">
+        <div className="flex flex-wrap items-start justify-between gap-4 sm:gap-6">
           <div>
             <p className="text-xs text-phosphor/80 print:text-zinc-500">{map.engagement.title || "Assessment"}</p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight text-zinc-50 print:text-black">
@@ -82,7 +82,7 @@ export function ReportPage() {
             Print / PDF
           </button>
         </div>
-        <div className="grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-white/[0.07] bg-white/[0.07] print:border-zinc-300 print:bg-zinc-300">
+        <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl sm:grid-cols-3 border border-white/[0.07] bg-white/[0.07] print:border-zinc-300 print:bg-zinc-300">
           <Stat label="Confirmed findings" value={`${findings.length}`} sub={`of ${total} test cases`} />
           <Stat label="Phases with findings" value={`${covered}`} sub={`of ${phases.length}`} />
           <Stat label="MASVS controls failed" value={`${masvs.length}`} sub={masvs.slice(0, 3).join(", ") + (masvs.length > 3 ? "…" : "")} />

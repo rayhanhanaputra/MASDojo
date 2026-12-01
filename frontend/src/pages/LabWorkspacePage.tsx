@@ -257,8 +257,8 @@ export function LabWorkspacePage() {
         </div>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(300px,360px)_minmax(320px,440px)_minmax(0,1fr)]">
-        <aside className="min-h-0 border-r border-ink-500/60 bg-ink-900/60">
+      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[minmax(260px,320px)_minmax(280px,360px)_minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[minmax(300px,360px)_minmax(320px,440px)_minmax(0,1fr)]">
+        <aside className="h-[75vh] min-h-0 border-b border-ink-500/60 bg-ink-900/60 lg:h-auto lg:border-b-0 lg:border-r">
           <MissionPanel key={sessionId} task={task} sessionId={sessionId} mission={mission} onPaste={paste}>
             <div>
               {task.success_type === "frida_assert" ? (
@@ -283,12 +283,12 @@ export function LabWorkspacePage() {
           </MissionPanel>
         </aside>
 
-        <section className="relative min-h-0 border-r border-ink-500/60 bg-[radial-gradient(ellipse_at_top,rgba(57,255,139,0.06),transparent_60%)] px-5 py-5">
+        <section className="relative h-[680px] min-h-0 border-b border-ink-500/60 bg-[radial-gradient(ellipse_at_top,rgba(57,255,139,0.06),transparent_60%)] px-5 py-5 lg:h-auto lg:border-b-0 lg:border-r">
           <DeviceScreen sessionId={sessionId} onAction={deviceAction} busy={busy} />
           {!ready && <LaunchOverlay status={status} onRetry={() => api.labDevice("prepare")} />}
         </section>
 
-        <section className="flex min-h-0 flex-col bg-ink-900">
+        <section className="flex h-[75vh] min-h-0 flex-col bg-ink-900 lg:h-auto">
           <nav className="flex items-center gap-1 border-b border-ink-500/60 px-3 py-1.5">
             <TabBtn active={pane === "terminal"} onClick={() => setPane("terminal")}>
               Terminal
