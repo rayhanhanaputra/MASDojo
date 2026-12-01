@@ -3,6 +3,13 @@
 
 ANDROID_BUILD_IMAGE ?= mingc/android-build-box:latest
 
+# The host Android SDK (avd-up, runner-host, lab-host): ANDROID_SDK_ROOT or
+# ANDROID_HOME if set, else the usual install locations.
+ANDROID_SDK_ROOT ?= $(or $(ANDROID_HOME),$(firstword $(wildcard $(HOME)/Library/Android/sdk /opt/homebrew/share/android-commandlinetools /usr/local/share/android-commandlinetools $(HOME)/Android/Sdk)))
+export ANDROID_SDK_ROOT
+# Host targets use runner/.venv when it exists (pip install -e "runner[lab]").
+RUNNER_PY := $(if $(wildcard runner/.venv/bin/python),$(CURDIR)/runner/.venv/bin/python,python)
+
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
 		awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -50,14 +57,14 @@ runner-host: ## Run the grader on THIS host in attach mode against the local AVD
 		TASKS_ROOT="$(CURDIR)/tasks" \
 		ARTIFACTS_DIR="$(CURDIR)/runner/artifacts" \
 		INSTALL_SALT="$$(grep -E '^INSTALL_SALT=' ../.env | cut -d= -f2-)" \
-		python -m runner.worker
+		$(RUNNER_PY) -m runner.worker
 
 lab-host: ## Run the lab agent on THIS host: live device screen, input and the lab proxy in the browser
 	cd runner && REDIS_URL="redis://localhost:6379/0" \
 		TASKS_ROOT="$(CURDIR)/tasks" \
 		INSTALL_SALT="$$(grep -E '^INSTALL_SALT=' ../.env | cut -d= -f2-)" \
 		GRPC_VERBOSITY=ERROR \
-		python -m runner.lab.agent
+		$(RUNNER_PY) -m runner.lab.agent
 
 demo-reset: ## Wipe all progress + lab state for a clean demo (keeps tasks, keys, settings)
 	docker compose exec -T db psql -U masdojo -q -c "delete from submissions; delete from progress; delete from hint_usage; delete from lab_sessions;"

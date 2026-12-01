@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 
@@ -13,6 +13,23 @@ def _int(name: str, default: int) -> int:
     except (TypeError, ValueError):
         return default
 
+
+
+def _sdk_root() -> Path:
+    """ANDROID_SDK_ROOT / ANDROID_HOME, else the usual install locations."""
+    for env in ("ANDROID_SDK_ROOT", "ANDROID_HOME"):
+        if os.environ.get(env):
+            return Path(os.environ[env])
+    for cand in (
+        "~/Library/Android/sdk",
+        "/opt/homebrew/share/android-commandlinetools",
+        "/usr/local/share/android-commandlinetools",
+        "~/Android/Sdk",
+    ):
+        p = Path(cand).expanduser()
+        if (p / "emulator").is_dir() or (p / "platform-tools").is_dir():
+            return p
+    return Path("/opt/android-sdk")
 
 @dataclass(frozen=True)
 class RunnerConfig:
@@ -31,7 +48,7 @@ class RunnerConfig:
     job_timeout_sec: int = _int("GRADING_JOB_TIMEOUT_SEC", 420)
 
     avd_name: str = os.environ.get("AVD_NAME", "masdojo_avd")
-    android_sdk_root: Path = Path(os.environ.get("ANDROID_SDK_ROOT", "/opt/android-sdk"))
+    android_sdk_root: Path = field(default_factory=lambda: _sdk_root())
     frida_version: str = os.environ.get("FRIDA_VERSION", "16.7.19")
     mitm_port: int = _int("MITM_PORT", 8081)
     emulator_serial: str = os.environ.get("EMULATOR_SERIAL", "emulator-5554")
