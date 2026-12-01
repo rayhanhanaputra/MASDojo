@@ -1,0 +1,27 @@
+id: 30-full-chain
+title: Full Chain Capstone
+module: "11"
+order_index: 1
+prereqs: [29-pii-third-party-leak]
+domain: capstone
+masvs:
+- MASVS-STORAGE-1
+- MASVS-NETWORK-2
+- MASVS-AUTH-1
+- MASVS-RESILIENCE-1
+mastg_refs:
+- MASTG-TECH-0011
+difficulty: 5
+objective: >
+  The capstone. Your client wants the VaultBank "master vault" reached. It sits
+  behind the live API (http://localhost:8091) at /admin/vault and is released only
+  to an admin. Chain the course - recon/RE, local storage & crypto, interception &
+  pinning bypass, and auth abuse - culminating in forging an alg:none admin token
+  to reach the vault. Recover the flag it holds. It is in no file; you must exploit.
+
+success_type: flag
+submission_schema:
+  flag: string
+time_estimate_min: 45
+is_reference: false
+grader_status: implemented

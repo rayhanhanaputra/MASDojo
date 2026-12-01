@@ -94,7 +94,7 @@ docker compose logs -f runner   # wait for "saved AVD snapshot 'masdojo_clean'"
 ## 6. Use it
 
 - Open `http://<host-ip>:5173`, register, and work the reference tasks.
-- Submit the hardcoded secret for task 001, the Frida bypass for 009, or the
+- Submit the hardcoded secret for task 03, the Frida bypass for 009, or the
   intercepted token for 005 - each grades on the real emulator and returns
   PASS/FAIL with evidence.
 

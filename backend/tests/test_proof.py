@@ -23,7 +23,7 @@ def _finished_submission(client, headers, status="passed") -> int:
     with SessionLocal() as db:
         s = Submission(
             user_id=uid,
-            task_id="001-find-hardcoded-secret",
+            task_id="03-find-hardcoded-secret",
             success_type="frida_assert",
             payload={"script": "Java.perform(function(){})"},
             status=status,

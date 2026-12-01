@@ -7,7 +7,7 @@ import java.io.File
 /**
  * Client-side root / instrumentation / debugger detection.
  *
- * VULNERABILITY (MASVS-RESILIENCE-1/2/3, tasks 009 / 091): every protection is
+ * VULNERABILITY (MASVS-RESILIENCE-1/2/3, tasks 08 / 10): every protection is
  * a boolean computed in-process, so a Frida hook on isCompromised() (or on any
  * of the helpers) forces a "clean" verdict. The emulator trips these checks by
  * design, so the gated feature stays locked until the learner defeats them.

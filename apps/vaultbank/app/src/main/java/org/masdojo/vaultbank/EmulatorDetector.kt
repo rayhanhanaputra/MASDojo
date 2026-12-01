@@ -6,7 +6,7 @@ import java.io.File
 /**
  * Client-side emulator / sandbox detection (RASP technique).
  *
- * VULNERABILITY (MASVS-RESILIENCE-1, task 093): the app tries to "validate the
+ * VULNERABILITY (MASVS-RESILIENCE-1, task 09): the app tries to "validate the
  * integrity of the platform" by refusing to run on an emulator/sandbox — but the
  * whole verdict is one in-process boolean. An attacker who instruments the
  * process forces `isEmulator()` to return false, so the environment check is

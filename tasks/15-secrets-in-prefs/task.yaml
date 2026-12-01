@@ -1,0 +1,22 @@
+id: 15-secrets-in-prefs
+title: Secrets in SharedPreferences/SQLite
+module: "5"
+order_index: 1
+prereqs: [14-patch-rebuild-resign]
+domain: storage
+masvs:
+- MASVS-STORAGE-1
+mastg_refs:
+- MASTG-TECH-0019
+difficulty: 2
+objective: >
+  VaultBank caches a session token in its SharedPreferences for "convenience",
+  only base64-encoded, which is not encryption. From the lab terminal, use your
+  root adb shell to explore the app's sandbox (/data/data/org.masdojo.vaultbank),
+  read the prefs XML, and decode the cached value to recover the token.
+success_type: flag
+submission_schema:
+  flag: string
+time_estimate_min: 30
+is_reference: false
+grader_status: implemented

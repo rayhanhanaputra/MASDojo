@@ -11,12 +11,12 @@ import androidx.appcompat.app.AppCompatActivity
  * The RASP practice surface: three independent runtime self-protection gates,
  * each guarding its own reward.
  *
- * VULNERABILITY (MASVS-RESILIENCE, tasks 093 / 094 / 096): every gate is a single
+ * VULNERABILITY (MASVS-RESILIENCE, tasks 09 / 11 / 13): every gate is a single
  * in-process boolean, so each is defeated by hooking its one decision method:
- *  - AntiTamper.isInstrumented()          (task 091)
- *  - EmulatorDetector.isEmulator()        (task 093)
- *  - DebugDetector.isBeingTraced()        (task 094)
- *  - PlayIntegrityStub.attestationPassed()(task 096)
+ *  - AntiTamper.isInstrumented()          (task 10)
+ *  - EmulatorDetector.isEmulator()        (task 09)
+ *  - DebugDetector.isBeingTraced()        (task 11)
+ *  - PlayIntegrityStub.attestationPassed()(task 13)
  *
  * On the training emulator every gate denies by design; the learner's Frida hook
  * flips the guarded method so the matching reward is revealed. Each gate logs a

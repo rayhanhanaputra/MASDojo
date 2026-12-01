@@ -5,7 +5,7 @@ import android.content.Context
 /**
  * Persists "convenience" data on the device.
  *
- * VULNERABILITY (MASVS-STORAGE-1, tasks 021 / 023): everything is written to a
+ * VULNERABILITY (MASVS-STORAGE-1, tasks 15 / 17): everything is written to a
  * world-readable-by-backup SharedPreferences XML in the clear — the session
  * token, the user's card PIN, and the symmetric key used by CryptoVault. An
  * `adb backup` or a read of /data/data/<pkg>/shared_prefs/vault.xml recovers
@@ -21,7 +21,7 @@ object SecretsManager {
     fun saveSession(ctx: Context, username: String, token: String) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().apply {
             putString("username", username)
-            // Stored in plaintext (task 021).
+            // Stored in plaintext (task 15).
             putString("session_token", token)
             putString("card_pin", "4921")
             putString("enc_key", ENCRYPTION_KEY)

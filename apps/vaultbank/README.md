@@ -43,7 +43,7 @@ attestation in 096 is a **self-contained local stub** — no network / no real P
 Integrity call. All RASP checks are single in-process booleans, which is exactly
 why each is defeatable by a one-method hook (see Module 9).
 
-IDOR and JWT forgery (tasks 071 / 072) are server-side and exercised against the
+IDOR and JWT forgery (tasks 27 / 28) are server-side and exercised against the
 MASDojo backend, not this client.
 
 ## Building

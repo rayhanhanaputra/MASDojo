@@ -1,0 +1,24 @@
+id: 19-break-weak-crypto
+title: Break Weak Crypto
+module: "6"
+order_index: 2
+prereqs: [18-decrypt-recovered-key]
+domain: crypto
+masvs:
+- MASVS-CRYPTO-1
+- MASVS-CRYPTO-2
+mastg_refs:
+- MASTG-TECH-0023
+difficulty: 3
+objective: >
+  VaultBank encrypts a value with AES in ECB mode under a key hardcoded in the
+  app (both are the flaw: ECB leaks structure, and a baked-in key means anyone
+  with the APK can decrypt). Recover the XOR-obfuscated key from your decompiled
+  crypto class, pull the ciphertext from the app's sandbox on the device, and
+  decrypt it to reveal the plaintext.
+success_type: flag
+submission_schema:
+  flag: string
+time_estimate_min: 35
+is_reference: false
+grader_status: implemented

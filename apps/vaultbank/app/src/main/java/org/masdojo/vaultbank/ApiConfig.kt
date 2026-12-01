@@ -17,11 +17,11 @@ import java.security.cert.CertificateFactory
  * Networking + embedded secrets.
  *
  * Vulnerabilities:
- *  - MASVS-STORAGE-1 (task 001): API_KEY is a hardcoded constant in the binary.
- *  - MASVS-CODE (task 011): ADMIN_ENDPOINT is a privileged route present only in
+ *  - MASVS-STORAGE-1 (task 03): API_KEY is a hardcoded constant in the binary.
+ *  - MASVS-CODE (task 04): ADMIN_ENDPOINT is a privileged route present only in
  *    the compiled strings, never surfaced in the UI.
- *  - MASVS-NETWORK-1 (task 051): loginCleartext talks plain HTTP.
- *  - MASVS-NETWORK-2 (task 061): pinnedClient() pins the API cert via OkHttp's
+ *  - MASVS-NETWORK-1 (task 25): loginCleartext talks plain HTTP.
+ *  - MASVS-NETWORK-2 (task 24): pinnedClient() pins the API cert via OkHttp's
  *    CertificatePinner — the bypass target.
  */
 object ApiConfig {
@@ -71,7 +71,7 @@ object ApiConfig {
     /**
      * VULNERABILITY (MASVS-NETWORK-2): an OkHttp client that pins the API host.
      * Learners bypass this by hooking CertificatePinner.check with Frida
-     * (task 061) so their proxy CA is accepted.
+     * (task 24) so their proxy CA is accepted.
      */
     fun pinnedClient(): OkHttpClient {
         val pinner = CertificatePinner.Builder()
@@ -81,7 +81,7 @@ object ApiConfig {
     }
 
     /**
-     * VULNERABILITY (MASVS-NETWORK-2, task 061): runs the client-side certificate
+     * VULNERABILITY (MASVS-NETWORK-2, task 24): runs the client-side certificate
      * pin as an in-process check. The configured pin is a placeholder that the
      * presented certificate can never match, so `CertificatePinner.check()` throws
      * and the "connection" is refused (gate denies). Hooking

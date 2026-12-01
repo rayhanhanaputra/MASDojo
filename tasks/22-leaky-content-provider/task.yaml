@@ -1,0 +1,22 @@
+id: 22-leaky-content-provider
+title: Leaky Content Provider
+module: "7"
+order_index: 3
+prereqs: [21-webview-jsbridge-exploit]
+domain: platform
+masvs:
+- MASVS-PLATFORM-3
+mastg_refs:
+- MASTG-TECH-0031
+difficulty: 4
+objective: >
+  VaultBank exposes a content provider to every app on the device. Pull the
+  installed APK, find the exported provider in its manifest, query it from the
+  shell as an outside caller, and recover the sensitive value it leaks - it's
+  stored encoded, not encrypted, so decode the row you get back.
+success_type: flag
+submission_schema:
+  flag: string
+time_estimate_min: 40
+is_reference: false
+grader_status: implemented

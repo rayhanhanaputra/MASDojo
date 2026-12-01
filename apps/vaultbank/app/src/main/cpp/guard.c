@@ -1,4 +1,4 @@
-// Native self-ptrace anti-debug guard (RASP technique, task 094).
+// Native self-ptrace anti-debug guard (RASP technique, task 11).
 //
 // VULNERABILITY / TRAINING INTENT (MASVS-RESILIENCE-4): on load, the app forks a
 // child that ptrace-SEIZEs the parent, so the parent's `TracerPid` in

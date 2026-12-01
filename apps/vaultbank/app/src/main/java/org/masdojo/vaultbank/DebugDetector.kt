@@ -5,7 +5,7 @@ import java.io.File
 /**
  * Client-side debugger detection via the kernel's TracerPid (RASP technique).
  *
- * VULNERABILITY (MASVS-RESILIENCE-4, task 094): unlike the naive
+ * VULNERABILITY (MASVS-RESILIENCE-4, task 11): unlike the naive
  * `Debug.isDebuggerConnected()` (which only sees a Java/JDWP debugger), this
  * reads `TracerPid` from `/proc/self/status`. Any ptrace-based tracer — a native
  * debugger, `strace`, or Frida's own ptrace attach — makes TracerPid non-zero,

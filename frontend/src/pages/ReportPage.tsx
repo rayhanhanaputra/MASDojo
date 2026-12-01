@@ -8,7 +8,7 @@ import { ErrorText, Skeleton } from "../components/ui";
 
 type Finding = { node: SkillNode; sub: Submission; ref: string };
 
-const SETUP = new Set(["002-lab-setup-check"]);
+const SETUP = new Set(["01-lab-setup-check"]);
 
 /** The engagement write-up: every confirmed finding, phase by phase, with proof. */
 export function ReportPage() {

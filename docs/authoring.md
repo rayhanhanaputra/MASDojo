@@ -40,7 +40,7 @@ domain: "storage"            # foundations | static-re | storage | crypto | netw
 masvs: ["MASVS-STORAGE-1"]   # one or more MASVS v2 controls
 mastg_refs: ["MASTG-TECH-…"] # verify against the live MASTG
 difficulty: 2                # 1..5
-prereqs: ["021-secrets-in-prefs"]  # task ids; forms the DAG
+prereqs: ["15-secrets-in-prefs"]  # task ids; forms the DAG
 objective: "What the learner must achieve."
 success_type: "flag"         # flag | static_assert | frida_assert | network_assert
 submission_schema:
@@ -86,9 +86,9 @@ what passed or failed. Use `constant_time_equals` for flag/secret comparisons.
 
 ### Worked references (read these)
 
-- `tasks/001-find-hardcoded-secret` - `static_assert`
-- `tasks/005-intercept-api-call` - `network_assert` (with a bundled mock backend)
-- `tasks/009-root-detection-bypass` - `frida_assert`
+- `tasks/03-find-hardcoded-secret` - `static_assert`
+- `tasks/26-intercept-api-call` - `network_assert` (with a bundled mock backend)
+- `tasks/08-root-detection-bypass` - `frida_assert`
 
 ## The target app
 

@@ -1,0 +1,21 @@
+id: 18-decrypt-recovered-key
+title: Decrypt with a Recovered Key
+module: "6"
+order_index: 1
+prereqs: [17-adb-backup-extraction]
+domain: crypto
+masvs:
+- MASVS-CRYPTO-1
+mastg_refs:
+- MASTG-TECH-0022
+difficulty: 3
+objective: >
+  The app's hardcoded API key doubles as its storage key. Recover it from your
+  decompiled BuildConfig (as in Module 1), pull the AES-CBC blob the app stores in
+  its sandbox on the device, and decrypt it with openssl to reveal your flag.
+success_type: flag
+submission_schema:
+  flag: string
+time_estimate_min: 35
+is_reference: false
+grader_status: implemented

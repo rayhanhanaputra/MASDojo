@@ -34,7 +34,7 @@ mitmproxy CA in the device's user CA store, and TLS to the scenario's hosts
 certificate completes the handshake and then drops the connection; that shows
 in HTTP history as a `CONNECT` "Rejected by the app". TLS to any other host
 passes through undecrypted and shows as a tunnel. VaultBank trusts user CAs for
-its API host but pins it in code (`ApiConfig.pinnedVaultCall`, task 061).
+its API host but pins it in code (`ApiConfig.pinnedVaultCall`, task 24).
 
 On "Launch lab" the agent: attaches to the device, installs the task's target app,
 checks frida-server, routes the device through the proxy, plants this learner's

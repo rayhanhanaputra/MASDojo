@@ -87,7 +87,7 @@ services:
       - "5173:5173"
 
   # Intentionally-vulnerable API — the live target for Lab 3 (IDOR + JWT
-  # alg:none, tasks 071/072). Learners exploit it directly at http://localhost:8091.
+  # alg:none, tasks 27/072). Learners exploit it directly at http://localhost:8091.
   vulnapi:
     build:
       context: ./vulnapi
@@ -98,7 +98,7 @@ services:
       INSTALL_SALT: ${INSTALL_SALT:-}
     ports:
       - "8091:8091"
-      # The Pulse app (task 005) talks to its API at <host>:8090.
+      # The Pulse app (task 26) talks to its API at <host>:8090.
       - "8090:8091"
 
   # Requires a KVM-enabled host. Comment out if /dev/kvm is unavailable and run

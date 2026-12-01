@@ -24,7 +24,7 @@ TASKS = REPO / "tasks"
 SEEDED = sorted(p.parent.parent.name for p in TASKS.glob("*/challenge/generate.py"))
 # Graded by value alone (no live capture needed); 005 is covered with a capture
 # fake in test_reference_graders.py.
-VALUE_GRADED = [t for t in SEEDED if t != "005-intercept-api-call"]
+VALUE_GRADED = [t for t in SEEDED if t != "26-intercept-api-call"]
 
 
 def _grade(task_dir: Path, submission, seed):

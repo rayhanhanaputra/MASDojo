@@ -3,7 +3,7 @@ package org.masdojo.vaultbank
 /**
  * Premium-feature entitlement.
  *
- * VULNERABILITY (MASVS-RESILIENCE-1, task 042): the entire "is this user allowed
+ * VULNERABILITY (MASVS-RESILIENCE-1, task 07): the entire "is this user allowed
  * the premium feature?" decision is this one in-process boolean. It always
  * returns false on this build, so the feature stays locked — until an attacker
  * hooks `isUnlocked()` (Frida) and forces it to return true, at which point the

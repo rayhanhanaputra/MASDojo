@@ -14,10 +14,10 @@ import kotlin.concurrent.thread
  * VaultBank login screen — the entry point of the all-in-one target.
  *
  * Vulnerabilities exercised here:
- *  - MASVS-NETWORK-1 (task 051): the login request is sent over cleartext HTTP.
- *  - MASVS-STORAGE-2 (task 022): the raw username and password are written to
+ *  - MASVS-NETWORK-1 (task 25): the login request is sent over cleartext HTTP.
+ *  - MASVS-STORAGE-2 (task 16): the raw username and password are written to
  *    logcat on every attempt.
- *  - MASVS-STORAGE-1 (task 021): the returned session token is persisted to
+ *  - MASVS-STORAGE-1 (task 15): the returned session token is persisted to
  *    SharedPreferences in plaintext.
  */
 class MainActivity : AppCompatActivity() {

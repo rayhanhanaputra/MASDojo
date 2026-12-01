@@ -11,7 +11,7 @@ import java.io.File
  * verdict (device-integrity / basic-integrity / CTS-profile fields) so learners
  * can practise the bypass without any external service.
  *
- * VULNERABILITY (MASVS-RESILIENCE-1, task 096): a real integrity API returns a
+ * VULNERABILITY (MASVS-RESILIENCE-1, task 13): a real integrity API returns a
  * *server-signed* verdict, but this app trusts a verdict it computes locally and
  * gates on a single boolean, `attestationPassed()`. Because the decision never
  * leaves the device, hooking `attestationPassed()` to return true (or forcing

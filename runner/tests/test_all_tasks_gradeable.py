@@ -27,7 +27,7 @@ TASKS = REPO / "tasks"
 # in dry-run too (static fallback of the behavioral Frida grader).
 # 012 (patch_assert) is graded by running the learner's uploaded APK, which can
 # only be verified on a device, not in dry-run.
-LIVE_ONLY = {"005-intercept-api-call", "012-patch-rebuild-resign"}
+LIVE_ONLY = {"26-intercept-api-call", "14-patch-rebuild-resign"}
 
 
 def _implemented():
@@ -83,12 +83,12 @@ def _solve_from_served_files(tid: str, files: dict) -> str:
     workspace files plus what the lab planted on the device (no access to the answer)."""
     import re
 
-    if tid.startswith("031"):  # AES-CBC, IV prefixed; key = hex part of the API key
+    if tid.startswith("18-"):  # AES-CBC, IV prefixed; key = hex part of the API key
         hx = re.search(r"msd_live_sk_([0-9a-f]{32})", files["decompiled/BuildConfig.java"]).group(1)
         blob = base64.b64decode(files["secret.enc"])
         dec = Cipher(algorithms.AES(bytes.fromhex(hx)), modes.CBC(blob[:16])).decryptor()
         ct = blob[16:]
-    else:  # 032 — AES-ECB, XOR-obfuscated baked-in key
+    else:  # 19 — AES-ECB, XOR-obfuscated baked-in key
         java = files["decompiled/CryptoUtil.java"]
         mask = int(re.search(r"K_XOR = 0x([0-9a-f]+)", java).group(1), 16)
         k_enc = bytes.fromhex(re.search(r'K_ENC = "([0-9a-f]+)"', java).group(1))
@@ -98,7 +98,7 @@ def _solve_from_served_files(tid: str, files: dict) -> str:
     return pt[: -pt[-1]].decode()
 
 
-@pytest.mark.parametrize("tid", ["031-decrypt-recovered-key", "032-break-weak-crypto"])
+@pytest.mark.parametrize("tid", ["18-decrypt-recovered-key", "19-break-weak-crypto"])
 @pytest.mark.parametrize("seed", ["learner-a", "learner-b"])
 def test_crypto_tasks_are_actually_solvable(tid, seed):
     spec = generate_challenge(TASKS / tid, seed)

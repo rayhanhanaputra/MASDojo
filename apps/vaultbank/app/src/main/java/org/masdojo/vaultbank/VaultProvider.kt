@@ -9,7 +9,7 @@ import android.net.Uri
 /**
  * Exposes account rows to other apps.
  *
- * VULNERABILITY (MASVS-PLATFORM-3, task 083): the provider is exported with no
+ * VULNERABILITY (MASVS-PLATFORM-3, task 22): the provider is exported with no
  * read permission, so any app on the device can dump the account ledger:
  *   adb shell content query --uri content://org.masdojo.vaultbank.provider/accounts
  * The dump includes account numbers, balances, and a flag row.

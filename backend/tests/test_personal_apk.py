@@ -64,9 +64,9 @@ def test_seeded_task_serves_a_personal_apk_per_learner(
     monkeypatch.setattr(settings, "target_apk_path", _apk(tmp_path))
     monkeypatch.setattr(settings, "tasks_dir", Path(__file__).resolve().parents[2] / "tasks")
     _seed_task()  # 001
-    names = [a["path"] for a in client.get("/tasks/001-find-hardcoded-secret/artifacts", headers=auth_headers).json()]
+    names = [a["path"] for a in client.get("/tasks/03-find-hardcoded-secret/artifacts", headers=auth_headers).json()]
     assert PERSONAL_APK_NAME in names
-    r = client.get(f"/tasks/001-find-hardcoded-secret/artifacts/{PERSONAL_APK_NAME}", headers=auth_headers)
+    r = client.get(f"/tasks/03-find-hardcoded-secret/artifacts/{PERSONAL_APK_NAME}", headers=auth_headers)
     assert r.status_code == 200 and r.content[:2] == b"PK"
     dex = zipfile.ZipFile(io.BytesIO(r.content)).read("classes.dex")
     assert SHIPPED.encode() not in dex and b"msd_live_sk_" in dex

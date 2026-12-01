@@ -9,7 +9,7 @@ package org.masdojo.vaultbank
  * This is a deliberately light anti-static-analysis layer (the key ships in the
  * binary, so a decompiler still recovers the flags); its job is simply to stop
  * the reward being handed to `strings apk | grep FLAG`. It is the same idea the
- * learner defeats in task 095 (StringVault).
+ * learner defeats in task 05 (StringVault).
  */
 internal object Flags {
     private const val KEY = 0x5A

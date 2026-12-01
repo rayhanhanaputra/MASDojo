@@ -571,7 +571,7 @@ def _hook_diagnosis(spec: dict, script: str) -> str:
 
 
 def grade_patch_assert(ctx: GradingContext) -> GradeResult:
-    """Grade a learner-submitted PATCHED, re-signed APK (task 012).
+    """Grade a learner-submitted PATCHED, re-signed APK (task 14).
 
     The runner has already installed the submitted APK; here we launch its gated
     activity and assert the premium marker appears in logcat. The shipped build

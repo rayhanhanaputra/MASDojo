@@ -76,3 +76,38 @@ def test_seed_is_idempotent(tmp_path: Path):
         assert seed(db, tasks_root) == 1
         assert seed(db, tasks_root) == 1
         assert db.query(Task).count() == 1
+
+
+
+def test_renamed_tasks_carry_learners_over(tmp_path: Path):
+    """tasks/renames.yaml moves submissions and progress to the new id, then
+    drops the old task; running it again changes nothing."""
+    from app.models.progress import Progress
+    from app.models.submission import Submission
+    from app.models.user import User
+
+    old_root = tmp_path / "before"
+    old_root.mkdir()
+    _write_task(old_root, "101-chain", grader_body="def grade(ctx):\n    return None\n")
+    with SessionLocal() as db:
+        seed(db, old_root)
+        u = User(email="rename@example.com", display_name="R", hashed_password="x", role="learner", is_active=True)
+        db.add(u)
+        db.commit()
+        db.add(Submission(user_id=u.id, task_id="101-chain", success_type="static_assert", payload={"value": "x"},
+                          status="passed", evidence="", checks=[], evidence_bundle=[], score=50))
+        db.add(Progress(user_id=u.id, task_id="101-chain", attempts=1, passed=True, best_score=50))
+        db.commit()
+        uid = u.id
+
+    new_root = tmp_path / "after"
+    new_root.mkdir()
+    _write_task(new_root, "30-chain", grader_body="def grade(ctx):\n    return None\n")
+    (new_root / "renames.yaml").write_text('"101-chain": "30-chain"\n')
+    with SessionLocal() as db:
+        seed(db, new_root)
+        seed(db, new_root)  # idempotent
+        assert db.get(Task, "101-chain") is None
+        assert db.query(Submission).filter_by(user_id=uid, task_id="30-chain").count() == 1
+        p = db.query(Progress).filter_by(user_id=uid, task_id="30-chain").one()
+        assert p.passed and p.best_score == 50

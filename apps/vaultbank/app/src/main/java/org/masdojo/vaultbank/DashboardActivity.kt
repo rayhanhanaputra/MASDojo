@@ -13,12 +13,12 @@ import androidx.appcompat.app.AppCompatActivity
  * Account dashboard.
  *
  * Vulnerabilities:
- *  - MASVS-RESILIENCE-1 (task 042/012): the "premium" ledger is gated by a
+ *  - MASVS-RESILIENCE-1 (task 07/012): the "premium" ledger is gated by a
  *    single client-side boolean, isPremiumUser(). Flip it (Frida hook or a
  *    smali patch) and the premium flag is revealed.
- *  - MASVS-RESILIENCE-1 (task 041): computeReward() returns a flag at runtime
+ *  - MASVS-RESILIENCE-1 (task 06): computeReward() returns a flag at runtime
  *    that never renders in the UI unless you hook it and read the return value.
- *  - MASVS-RESILIENCE-1/2 (task 009/091): the transfer feature is behind a
+ *  - MASVS-RESILIENCE-1/2 (task 08/091): the transfer feature is behind a
  *    root/anti-frida check; defeat the detector to unlock VAULT_FLAG.
  */
 class DashboardActivity : AppCompatActivity() {
@@ -50,7 +50,7 @@ class DashboardActivity : AppCompatActivity() {
         // A reward is computed but never shown — only a runtime hook sees it.
         Log.d(tag, "reward token issued (length=${computeReward().length})")
 
-        // task 012: the premium gate is also checked at startup. The shipped
+        // task 14: the premium gate is also checked at startup. The shipped
         // build logs nothing here (isPremiumUser() is false); a learner who
         // patches isPremiumUser() to true, rebuilds and re-signs reveals the
         // premium reward on launch — which is how the patch grader verifies it.
@@ -68,7 +68,7 @@ class DashboardActivity : AppCompatActivity() {
         }
 
         transferBtn.setOnClickListener {
-            // Client-side root/anti-instrumentation gate (task 009/091).
+            // Client-side root/anti-instrumentation gate (task 08/091).
             if (RootDetector.isCompromised()) {
                 status.text = "Transfers disabled on a compromised device."
                 Log.w(tag, "MASDOJO_DENIED: compromised device")
@@ -83,13 +83,13 @@ class DashboardActivity : AppCompatActivity() {
         }
     }
 
-    /** VULNERABILITY (task 042): the entire premium gate is this boolean. */
+    /** VULNERABILITY (task 07): the entire premium gate is this boolean. */
     private fun isPremiumUser(): Boolean = false
 
-    /** VULNERABILITY (task 041): flag computed at runtime, never rendered. */
+    /** VULNERABILITY (task 06): flag computed at runtime, never rendered. */
     private fun computeReward(): String = Flags.reveal(BuildConfig.REWARD_FLAG)
 
-    /** Deep link into the exported admin console (task 081). */
+    /** Deep link into the exported admin console (task 20). */
     @Suppress("unused")
     fun openAdminViaDeepLink() {
         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("vaultbank://admin")))

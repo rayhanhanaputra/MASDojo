@@ -10,7 +10,7 @@ from app.models.task import Task
 
 def _seed_task(**overrides) -> None:
     defaults = dict(
-        id="001-find-hardcoded-secret",
+        id="03-find-hardcoded-secret",
         title="Find the Hardcoded API Secret",
         module="1",
         order_index=1,
@@ -26,7 +26,7 @@ def _seed_task(**overrides) -> None:
         hints={"h1": "nudge", "h2": "pointer", "h3": "steps", "solution": "FLAG{x}"},
         is_reference=True,
         grader_status="implemented",
-        package_path="tasks/001-find-hardcoded-secret",
+        package_path="tasks/03-find-hardcoded-secret",
     )
     defaults.update(overrides)
     with SessionLocal() as db:
@@ -54,14 +54,14 @@ def test_tasks_listing_and_detail_excludes_solution(client: TestClient, auth_hea
     assert len(listing) == 1
     assert "hints" not in listing[0]
 
-    detail = client.get("/tasks/001-find-hardcoded-secret").json()
+    detail = client.get("/tasks/03-find-hardcoded-secret").json()
     assert detail["hint_count"] == 3
     assert "hints" not in detail  # solution/hints never inline on the detail view
 
 
 def test_solution_is_gated(client: TestClient, auth_headers):
     _seed_task()
-    tid = "001-find-hardcoded-secret"
+    tid = "03-find-hardcoded-secret"
     # Tier 1 hint is freely available.
     assert client.post(f"/tasks/{tid}/hints/1", headers=auth_headers).status_code == 200
     # Solution (tier 4) is locked before tier 3 / enough attempts.
@@ -75,7 +75,7 @@ def test_solution_is_gated(client: TestClient, auth_headers):
 
 def test_submit_validates_payload_and_enqueues(client: TestClient, auth_headers, monkeypatch):
     _seed_task()
-    tid = "001-find-hardcoded-secret"
+    tid = "03-find-hardcoded-secret"
 
     enqueued = {}
 
@@ -102,7 +102,7 @@ def test_submit_validates_payload_and_enqueues(client: TestClient, auth_headers,
 def test_submit_rejected_for_scaffold_grader(client: TestClient, auth_headers):
     _seed_task(grader_status="todo")
     r = client.post(
-        "/submissions/001-find-hardcoded-secret",
+        "/submissions/03-find-hardcoded-secret",
         json={"payload": {"value": "x"}},
         headers=auth_headers,
     )

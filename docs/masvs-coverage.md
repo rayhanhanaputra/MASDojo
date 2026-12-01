@@ -50,36 +50,36 @@ rejecting a wrong one, or the prerequisite DAG has a dangling id or cycle.
 
 | Module | Task | id | Grader | MASVS v2 | MASTG | Status |
 |:------:|------|----|:------:|----------|----------------|:------:|
-| 0 | APK Anatomy & Recon | `000-apk-anatomy-recon` | static_assert | MASVS-CODE | MASTG-TECH-0007 | **implemented** |
-| 0 | Lab Setup Check | `002-lab-setup-check` | static_assert | MASVS-CODE | MASTG-TECH-0001 | **implemented** |
-| 1 | ⭐ Find the Hardcoded API Secret | `001-find-hardcoded-secret` | static_assert | MASVS-STORAGE-1 | MASTG-TECH-0023 | **implemented** |
-| 1 | Hidden Endpoint in smali | `011-hidden-endpoint-smali` | static_assert | MASVS-CODE | MASTG-TECH-0017 | **implemented** |
-| 1 | Patch, Rebuild & Resign | `012-patch-rebuild-resign` | flag | MASVS-CODE, MASVS-RESILIENCE-1 | MASTG-TECH-0004 | **implemented** |
-| 2 | Secrets in SharedPreferences/SQLite | `021-secrets-in-prefs` | flag | MASVS-STORAGE-1 | MASTG-TECH-0019 | **implemented** |
-| 2 | Sensitive Data in Logs | `022-sensitive-data-in-logs` | flag | MASVS-STORAGE-2 | MASTG-TECH-0021 | **implemented** |
-| 2 | adb Backup Extraction | `023-adb-backup-extraction` | flag | MASVS-STORAGE-1, MASVS-STORAGE-2 | MASTG-TECH-0020 | **implemented** |
-| 3 | Decrypt with a Recovered Key | `031-decrypt-recovered-key` | flag | MASVS-CRYPTO-1 | MASTG-TECH-0022 | **implemented** |
-| 3 | Break Weak Crypto | `032-break-weak-crypto` | flag | MASVS-CRYPTO-1, MASVS-CRYPTO-2 | MASTG-TECH-0023 | **implemented** |
-| 4 | Hook a Method to Reveal a Runtime Flag | `041-hook-method-runtime-flag` | frida_assert | MASVS-RESILIENCE-1 | MASTG-TECH-0043 | **implemented** |
-| 4 | Flip a Boolean Gate | `042-flip-boolean-gate` | frida_assert | MASVS-RESILIENCE-1 | MASTG-TECH-0043 | **implemented** |
-| 5 | ⭐ Intercept & Capture the API Call | `005-intercept-api-call` | network_assert | MASVS-NETWORK-1 | MASTG-TECH-0011 | **implemented** |
-| 5 | Cleartext Traffic Leak | `051-cleartext-traffic-leak` | network_assert | MASVS-NETWORK-1, MASVS-NETWORK-2 | MASTG-TECH-0011 | **implemented** |
-| 6 | Bypass SSL Pinning | `061-bypass-ssl-pinning` | frida_assert | MASVS-NETWORK-2, MASVS-RESILIENCE-1 | MASTG-TECH-0012 | **implemented** |
-| 7 | IDOR on the Backend | `071-idor-backend` | network_assert | MASVS-AUTH-1 | MASTG-TECH-0011 | **implemented** |
-| 7 | Broken Auth / Token Forgery | `072-broken-auth-token-forgery` | network_assert | MASVS-AUTH-1, MASVS-AUTH-2 | MASTG-TECH-0011 | **implemented** |
-| 8 | Exported Component / Deep Link Abuse | `081-exported-component-deeplink` | flag | MASVS-PLATFORM-1 | MASTG-TECH-0029 | **implemented** |
-| 8 | WebView JS-Bridge Exploit | `082-webview-jsbridge-exploit` | static_assert | MASVS-PLATFORM-2 | MASTG-TECH-0030 | **implemented** |
-| 8 | Leaky Content Provider | `083-leaky-content-provider` | flag | MASVS-PLATFORM-3 | MASTG-TECH-0031 | **implemented** |
-| 8 | Confused-Deputy Privilege Re-Delegation | `084-confused-deputy-privesc` | flag | MASVS-PLATFORM-1 | MASTG-TECH-0029 | **implemented** |
-| 9 | ⭐ Root Detection Bypass | `009-root-detection-bypass` | frida_assert | MASVS-RESILIENCE-1 | MASTG-TECH-0144 | **implemented** |
-| 9 | Anti-Frida / Anti-Debug Evasion | `091-anti-frida-anti-debug` | frida_assert | MASVS-RESILIENCE-2, MASVS-RESILIENCE-3 | MASTG-TECH-0043 | **implemented** |
-| 9 | Defeat Integrity/Tamper Check | `092-defeat-integrity-check` | flag | MASVS-RESILIENCE-4 | MASTG-TECH-0049 | **implemented** |
-| 9 | Emulator / Sandbox Detection Bypass | `093-emulator-detection-bypass` | frida_assert | MASVS-RESILIENCE-1 | MASTG-TECH-0043 | **implemented** |
-| 9 | Anti-Debug (TracerPid) Bypass | `094-anti-debug-tracerpid` | frida_assert | MASVS-RESILIENCE-4 | MASTG-TECH-0043 | **implemented** |
-| 9 | Defeat String Encryption (Anti-Static-Analysis) | `095-string-encryption-deobf` | static_assert | MASVS-RESILIENCE-3 | MASTG-TECH-0023 | **implemented** |
-| 9 | Forge a Play-Integrity / Attestation Verdict | `096-play-integrity-bypass` | frida_assert | MASVS-RESILIENCE-1 | MASTG-TECH-0043 | **implemented** |
-| 10 | PII Leaked to a Third-Party SDK | `104-pii-third-party-leak` | static_assert | MASVS-PRIVACY-1 | MASTG-TEST-0206 | **implemented** |
-| 11 | Full Chain Capstone | `101-full-chain` | flag | MASVS-STORAGE-1, MASVS-NETWORK-2, MASVS-AUTH-1, MASVS-RESILIENCE-1 | MASTG-TECH-0011 | **implemented** |
+| 0 | APK Anatomy & Recon | `02-apk-anatomy-recon` | static_assert | MASVS-CODE | MASTG-TECH-0007 | **implemented** |
+| 0 | Lab Setup Check | `01-lab-setup-check` | static_assert | MASVS-CODE | MASTG-TECH-0001 | **implemented** |
+| 1 | ⭐ Find the Hardcoded API Secret | `03-find-hardcoded-secret` | static_assert | MASVS-STORAGE-1 | MASTG-TECH-0023 | **implemented** |
+| 1 | Hidden Endpoint in smali | `04-hidden-endpoint-smali` | static_assert | MASVS-CODE | MASTG-TECH-0017 | **implemented** |
+| 1 | Patch, Rebuild & Resign | `14-patch-rebuild-resign` | flag | MASVS-CODE, MASVS-RESILIENCE-1 | MASTG-TECH-0004 | **implemented** |
+| 2 | Secrets in SharedPreferences/SQLite | `15-secrets-in-prefs` | flag | MASVS-STORAGE-1 | MASTG-TECH-0019 | **implemented** |
+| 2 | Sensitive Data in Logs | `16-sensitive-data-in-logs` | flag | MASVS-STORAGE-2 | MASTG-TECH-0021 | **implemented** |
+| 2 | adb Backup Extraction | `17-adb-backup-extraction` | flag | MASVS-STORAGE-1, MASVS-STORAGE-2 | MASTG-TECH-0020 | **implemented** |
+| 3 | Decrypt with a Recovered Key | `18-decrypt-recovered-key` | flag | MASVS-CRYPTO-1 | MASTG-TECH-0022 | **implemented** |
+| 3 | Break Weak Crypto | `19-break-weak-crypto` | flag | MASVS-CRYPTO-1, MASVS-CRYPTO-2 | MASTG-TECH-0023 | **implemented** |
+| 4 | Hook a Method to Reveal a Runtime Flag | `06-hook-method-runtime-flag` | frida_assert | MASVS-RESILIENCE-1 | MASTG-TECH-0043 | **implemented** |
+| 4 | Flip a Boolean Gate | `07-flip-boolean-gate` | frida_assert | MASVS-RESILIENCE-1 | MASTG-TECH-0043 | **implemented** |
+| 5 | ⭐ Intercept & Capture the API Call | `26-intercept-api-call` | network_assert | MASVS-NETWORK-1 | MASTG-TECH-0011 | **implemented** |
+| 5 | Cleartext Traffic Leak | `25-cleartext-traffic-leak` | network_assert | MASVS-NETWORK-1, MASVS-NETWORK-2 | MASTG-TECH-0011 | **implemented** |
+| 6 | Bypass SSL Pinning | `24-bypass-ssl-pinning` | frida_assert | MASVS-NETWORK-2, MASVS-RESILIENCE-1 | MASTG-TECH-0012 | **implemented** |
+| 7 | IDOR on the Backend | `27-idor-backend` | network_assert | MASVS-AUTH-1 | MASTG-TECH-0011 | **implemented** |
+| 7 | Broken Auth / Token Forgery | `28-broken-auth-token-forgery` | network_assert | MASVS-AUTH-1, MASVS-AUTH-2 | MASTG-TECH-0011 | **implemented** |
+| 8 | Exported Component / Deep Link Abuse | `20-exported-component-deeplink` | flag | MASVS-PLATFORM-1 | MASTG-TECH-0029 | **implemented** |
+| 8 | WebView JS-Bridge Exploit | `21-webview-jsbridge-exploit` | static_assert | MASVS-PLATFORM-2 | MASTG-TECH-0030 | **implemented** |
+| 8 | Leaky Content Provider | `22-leaky-content-provider` | flag | MASVS-PLATFORM-3 | MASTG-TECH-0031 | **implemented** |
+| 8 | Confused-Deputy Privilege Re-Delegation | `23-confused-deputy-privesc` | flag | MASVS-PLATFORM-1 | MASTG-TECH-0029 | **implemented** |
+| 9 | ⭐ Root Detection Bypass | `08-root-detection-bypass` | frida_assert | MASVS-RESILIENCE-1 | MASTG-TECH-0144 | **implemented** |
+| 9 | Anti-Frida / Anti-Debug Evasion | `10-anti-frida-anti-debug` | frida_assert | MASVS-RESILIENCE-2, MASVS-RESILIENCE-3 | MASTG-TECH-0043 | **implemented** |
+| 9 | Defeat Integrity/Tamper Check | `12-defeat-integrity-check` | flag | MASVS-RESILIENCE-4 | MASTG-TECH-0049 | **implemented** |
+| 9 | Emulator / Sandbox Detection Bypass | `09-emulator-detection-bypass` | frida_assert | MASVS-RESILIENCE-1 | MASTG-TECH-0043 | **implemented** |
+| 9 | Anti-Debug (TracerPid) Bypass | `11-anti-debug-tracerpid` | frida_assert | MASVS-RESILIENCE-4 | MASTG-TECH-0043 | **implemented** |
+| 9 | Defeat String Encryption (Anti-Static-Analysis) | `05-string-encryption-deobf` | static_assert | MASVS-RESILIENCE-3 | MASTG-TECH-0023 | **implemented** |
+| 9 | Forge a Play-Integrity / Attestation Verdict | `13-play-integrity-bypass` | frida_assert | MASVS-RESILIENCE-1 | MASTG-TECH-0043 | **implemented** |
+| 10 | PII Leaked to a Third-Party SDK | `29-pii-third-party-leak` | static_assert | MASVS-PRIVACY-1 | MASTG-TEST-0206 | **implemented** |
+| 11 | Full Chain Capstone | `30-full-chain` | flag | MASVS-STORAGE-1, MASVS-NETWORK-2, MASVS-AUTH-1, MASVS-RESILIENCE-1 | MASTG-TECH-0011 | **implemented** |
 
 ## Coverage by MASVS category
 
@@ -101,9 +101,9 @@ All 8 MASVS v2 categories are covered.
 | Grader type | Count | Implemented | Reference (live-device) task |
 |-------------|:-----:|:-----------:|----------------|
 | `flag` | 11 | 11 | recovered-value detection |
-| `static_assert` | 7 | 7 | ⭐ `001-find-hardcoded-secret` |
-| `network_assert` | 4 | 4 | ⭐ `005-intercept-api-call` |
-| `frida_assert` | 8 | 8 | ⭐ `009-root-detection-bypass` |
+| `static_assert` | 7 | 7 | ⭐ `03-find-hardcoded-secret` |
+| `network_assert` | 4 | 4 | ⭐ `26-intercept-api-call` |
+| `frida_assert` | 8 | 8 | ⭐ `08-root-detection-bypass` |
 
 All 30 tasks pass their own PASS/FAIL detection test in dry-run
 (`runner/tests/test_all_tasks_gradeable.py`).
@@ -118,10 +118,10 @@ is not a trust boundary.
 
 | Technique | Task | Bypass |
 |-----------|------|--------|
-| Root detection | `009-root-detection-bypass` | hook the root verdict |
-| Anti-Frida / anti-debug (maps/ports) | `091-anti-frida-anti-debug` | hook the instrumentation check |
-| Signature / tamper integrity | `092-defeat-integrity-check` | flip the integrity branch |
-| Emulator / sandbox detection | `093-emulator-detection-bypass` | hook `isEmulator()` |
-| Debugger detection (ptrace / TracerPid) | `094-anti-debug-tracerpid` | hook `isBeingTraced()` |
-| String encryption (anti-static-analysis) | `095-string-encryption-deobf` | replay the XOR decode offline |
-| Play-Integrity / attestation stub | `096-play-integrity-bypass` | forge the local verdict |
+| Root detection | `08-root-detection-bypass` | hook the root verdict |
+| Anti-Frida / anti-debug (maps/ports) | `10-anti-frida-anti-debug` | hook the instrumentation check |
+| Signature / tamper integrity | `12-defeat-integrity-check` | flip the integrity branch |
+| Emulator / sandbox detection | `09-emulator-detection-bypass` | hook `isEmulator()` |
+| Debugger detection (ptrace / TracerPid) | `11-anti-debug-tracerpid` | hook `isBeingTraced()` |
+| String encryption (anti-static-analysis) | `05-string-encryption-deobf` | replay the XOR decode offline |
+| Play-Integrity / attestation stub | `13-play-integrity-bypass` | forge the local verdict |

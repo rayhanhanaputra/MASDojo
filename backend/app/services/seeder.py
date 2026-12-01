@@ -13,6 +13,7 @@ from typing import Any
 
 import yaml
 from loguru import logger
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -122,8 +123,42 @@ def seed(db: Session, tasks_root: Path) -> int:
         count += 1
 
     db.commit()
+    apply_renames(db, tasks_root)
     logger.info("seeded {} task(s) from {}", count, tasks_root)
     return count
+
+
+def apply_renames(db: Session, tasks_root: Path) -> int:
+    """Carry learners over to renamed tasks (tasks/renames.yaml, old: new).
+
+    Every submission, hint reveal and lab session moves to the new id; progress
+    moves too unless the learner already has progress on the new id (then the
+    old row goes). The old task row is dropped. Idempotent."""
+    from app.models.hint_usage import HintUsage
+    from app.models.lab_session import LabSession
+    from app.models.progress import Progress
+    from app.models.submission import Submission
+
+    path = tasks_root / "renames.yaml"
+    if not path.is_file():
+        return 0
+    renames = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    moved = 0
+    for old, new in renames.items():
+        old, new = str(old), str(new)
+        if db.get(Task, old) is None or db.get(Task, new) is None:
+            continue
+        for model in (Submission, HintUsage, LabSession):
+            db.execute(update(model).where(model.task_id == old).values(task_id=new))
+        taken = set(db.scalars(select(Progress.user_id).where(Progress.task_id == new)))
+        if taken:
+            db.execute(delete(Progress).where(Progress.task_id == old, Progress.user_id.in_(taken)))
+        db.execute(update(Progress).where(Progress.task_id == old).values(task_id=new))
+        db.execute(delete(Task).where(Task.id == old))
+        moved += 1
+        logger.info("task {} renamed to {}: learners carried over", old, new)
+    db.commit()
+    return moved
 
 
 def run() -> None:

@@ -9,7 +9,7 @@ import androidx.appcompat.app.AppCompatActivity
 /**
  * In-app support chat rendered in a WebView.
  *
- * VULNERABILITY (MASVS-PLATFORM-2, task 082): JavaScript is enabled and a Java
+ * VULNERABILITY (MASVS-PLATFORM-2, task 21): JavaScript is enabled and a Java
  * object is bridged into the page via @JavascriptInterface. Any JS the WebView
  * runs — including content injected by a MITM over the cleartext channel — can
  * call SupportBridge.getSessionSecret() and exfiltrate it.

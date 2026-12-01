@@ -12,10 +12,10 @@ be computed from the public source (the salt never leaves the operator's .env).
 challenge/generate.py — tests enforce it.
 
 Vulnerabilities:
-  - IDOR (MASVS-AUTH, task 071): GET /orders/{id} authenticates the caller but
+  - IDOR (MASVS-AUTH, task 27): GET /orders/{id} authenticates the caller but
     never checks they own the order, so walking the ids next to your own reads
     another customer's order, which carries the flag.
-  - Broken auth / JWT alg:none (MASVS-AUTH, task 072): the token verifier trusts
+  - Broken auth / JWT alg:none (MASVS-AUTH, task 28): the token verifier trusts
     the header `alg`. A forged, unsigned `{"alg":"none"}` token with role=admin
     is accepted, unlocking /admin/ledger (and the capstone /admin/vault, 101).
 """
@@ -88,7 +88,7 @@ def make_jwt(payload: dict[str, Any]) -> str:
 
 
 def decode_jwt(token: str) -> dict[str, Any]:
-    """VULNERABILITY (task 072): trusts the header `alg`. When it is `none` the
+    """VULNERABILITY (task 28): trusts the header `alg`. When it is `none` the
     payload is accepted with no signature — the classic alg-confusion forge."""
     try:
         h_b64, p_b64, sig_b64 = token.split(".")
@@ -121,8 +121,8 @@ class Login(BaseModel):
 
 
 def pulse_token(code: str, salt: str | None = None) -> str:
-    """Pulse device token (task 005), issued per enrollment code. Must match
-    tasks/005-intercept-api-call/backend/server.py and its generator."""
+    """Pulse device token (task 26), issued per enrollment code. Must match
+    tasks/26-intercept-api-call/backend/server.py and its generator."""
     key = (INSTALL_SALT if salt is None else salt).encode()
     mac = hmac.new(key, f"pulse|{code}".encode(), hashlib.sha256).hexdigest()
     return f"FLAG{{n3tw0rk_1nt3rc3pt3d_{mac[:16]}}}"
@@ -143,7 +143,7 @@ def _handle(claims: dict[str, Any]) -> str:
 @app.post("/login")
 def login(body: Login) -> dict[str, str]:
     # Your lab handle (from the task brief) mints a normal-user token
-    # (role=user). Escalating to admin is the learner's job (task 072).
+    # (role=user). Escalating to admin is the learner's job (task 28).
     if not HANDLE_RE.match(body.username):
         raise HTTPException(401, "log in with the lab handle from your task brief (agent-xxxxxxxxxx)")
     token = make_jwt({"sub": body.username, "role": "user"})
@@ -156,7 +156,7 @@ def get_order(order_id: int, authorization: str | None = Header(None)) -> dict[s
     order = orders_for(handle).get(order_id)
     if not order:
         raise HTTPException(404, "no such order")
-    # VULNERABILITY (IDOR, task 071): no check that the caller owns this order.
+    # VULNERABILITY (IDOR, task 27): no check that the caller owns this order.
     return order
 
 
@@ -165,22 +165,22 @@ def admin_ledger(authorization: str | None = Header(None)) -> dict[str, Any]:
     claims = _claims(authorization)
     if claims.get("role") != "admin":
         raise HTTPException(403, "admin role required")
-    # Reached only by forging an alg:none token with role=admin (task 072).
+    # Reached only by forging an alg:none token with role=admin (task 28).
     return {"ledger": "internal", "flag": flag_for("072", _handle(claims))}
 
 
 @app.get("/admin/vault")
 def admin_vault(authorization: str | None = Header(None)) -> dict[str, Any]:
-    # Capstone (task 101): the final flag is only released to an admin caller, so
+    # Capstone (task 30): the final flag is only released to an admin caller, so
     # the learner must chain the earlier techniques (culminating in the alg:none
-    # admin-token forge from task 072) to reach it. It exists in no file.
+    # admin-token forge from task 28) to reach it. It exists in no file.
     claims = _claims(authorization)
     if claims.get("role") != "admin":
         raise HTTPException(403, "admin role required")
     return {"vault": "master", "flag": flag_for("101", _handle(claims))}
 
 
-# ── Pulse API (task 005) ───────────────────────────────────────────────────────
+# ── Pulse API (task 26) ───────────────────────────────────────────────────────
 # The Pulse app enrolls with the code from the learner's brief and is issued a
 # device token, then leaks it in a cleartext telemetry heartbeat. Published on
 # host port 8090 as well (docker-compose), which is where the app points.

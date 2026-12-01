@@ -5,8 +5,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- VULNERABILITIES declared at the app level:
-         - allowBackup=true      → adb backup extraction of private files (task 023, STORAGE)
-         - usesCleartextTraffic  → login/telemetry sent over plain HTTP (task 051, NETWORK-1)
+         - allowBackup=true      → adb backup extraction of private files (task 17, STORAGE)
+         - usesCleartextTraffic  → login/telemetry sent over plain HTTP (task 25, NETWORK-1)
          - debuggable            → jdb / Frida can attach freely (RESILIENCE) -->
     <application
         android:allowBackup="true"
@@ -29,7 +29,7 @@
 
         <activity android:name=".DashboardActivity" android:exported="false" />
 
-        <!-- VULNERABILITY (MASVS-PLATFORM-1, task 081): the admin console is
+        <!-- VULNERABILITY (MASVS-PLATFORM-1, task 20): the admin console is
              exported with a deep link and no permission guard, so any app (or
              `adb shell am start -a android.intent.action.VIEW -d vaultbank://admin`)
              can open it directly, skipping login. -->
@@ -44,11 +44,11 @@
             </intent-filter>
         </activity>
 
-        <!-- VULNERABILITY (MASVS-PLATFORM-2, task 082): a WebView that bridges a
+        <!-- VULNERABILITY (MASVS-PLATFORM-2, task 21): a WebView that bridges a
              Java object into untrusted JavaScript via @JavascriptInterface. -->
         <activity android:name=".WebViewActivity" android:exported="false" />
 
-        <!-- RASP practice surface (tasks 093 / 094 / 096): three runtime
+        <!-- RASP practice surface (tasks 09 / 11 / 13): three runtime
              self-protection gates (anti-Frida, emulator, anti-debug,
              attestation), each a single in-process boolean. Exported with a deep link so a learner can
              launch it directly:
@@ -64,7 +64,7 @@
             </intent-filter>
         </activity>
 
-        <!-- VULNERABILITY (MASVS-PLATFORM-1, task 084): a "privilege helper"
+        <!-- VULNERABILITY (MASVS-PLATFORM-1, task 23): a "privilege helper"
              broadcast receiver exported with NO android:permission and no caller
              check. It mints an elevation grant for whoever sends it the intent —
              a userland confused deputy / permission re-delegation reachable via
@@ -78,7 +78,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- VULNERABILITY (MASVS-PLATFORM-3, task 083): an exported content
+        <!-- VULNERABILITY (MASVS-PLATFORM-3, task 22): an exported content
              provider with no read permission — any app can query the account
              ledger at content://org.masdojo.vaultbank.provider/accounts via
              `adb shell content query`. -->

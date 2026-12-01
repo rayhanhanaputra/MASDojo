@@ -43,7 +43,7 @@ def test_oversized_submission_payload_rejected(client: TestClient, auth_headers,
     _seed_task()
     monkeypatch.setattr("app.api.submissions.enqueue_grading_job", lambda *a, **k: "job-never")
     huge = {"payload": {"value": "A" * (300 * 1024)}}
-    r = client.post("/submissions/001-find-hardcoded-secret", json=huge, headers=auth_headers)
+    r = client.post("/submissions/03-find-hardcoded-secret", json=huge, headers=auth_headers)
     assert r.status_code == 422
 
 

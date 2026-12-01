@@ -26,13 +26,13 @@ modules:
     story: >
       Day one. Before the kickoff call, make sure your rig is ready, then take
       the build apart and map what VaultBank actually shipped.
-    tasks: [002-lab-setup-check, 000-apk-anatomy-recon]
+    tasks: [01-lab-setup-check, 02-apk-anatomy-recon]
     beats:
-      002-lab-setup-check: >
+      01-lab-setup-check: >
         The kickoff call is in an hour. Prove your rig works: the test phone
         answers, your tools can see it, and its traffic runs through your proxy.
         A readiness token is waiting for you once it all lines up.
-      000-apk-anatomy-recon: >
+      02-apk-anatomy-recon: >
         The release build lands in the client's shared drive. Map the app's
         surface (components, permissions, resources) so that when the CISO asks
         what you're looking at, you already know. The Recon build hides one more
@@ -43,15 +43,15 @@ modules:
     story: >
       Your recon map is full of questions. Read the code before you run it: the
       build carries more than it should.
-    tasks: [001-find-hardcoded-secret, 011-hidden-endpoint-smali, 095-string-encryption-deobf]
+    tasks: [03-find-hardcoded-secret, 04-hidden-endpoint-smali, 05-string-encryption-deobf]
     beats:
-      001-find-hardcoded-secret: >
+      03-find-hardcoded-secret: >
         On the kickoff call a lead developer swore that no secrets ship inside
         the app. Your copy of the build is in your workspace. Check that claim.
-      011-hidden-endpoint-smali: >
+      04-hidden-endpoint-smali: >
         The production UI has no admin screen. Your recon hinted otherwise.
         Somewhere in the code is a route the interface never shows.
-      095-string-encryption-deobf: >
+      05-string-encryption-deobf: >
         A few strings were deliberately kept out of a plain strings dump. Someone
         thought that was enough. Bring them back for your report.
 
@@ -60,12 +60,12 @@ modules:
     story: >
       You know how the app thinks. Now change what it thinks while it runs: the
       skill every later phase leans on.
-    tasks: [041-hook-method-runtime-flag, 042-flip-boolean-gate]
+    tasks: [06-hook-method-runtime-flag, 07-flip-boolean-gate]
     beats:
-      041-hook-method-runtime-flag: >
+      06-hook-method-runtime-flag: >
         Static reading got you this far. Attach to VaultBank while it runs and
         make one of its methods tell you what it normally keeps to itself.
-      042-flip-boolean-gate: >
+      07-flip-boolean-gate: >
         Product just told you premium features are "locked server-side". Your
         reading says the decision is made on the phone. If you can change it, it
         goes in the report.
@@ -77,35 +77,35 @@ modules:
       phone, spots your tools and checks itself. Testing stops until you clear
       it, one control at a time.
     tasks:
-      - 009-root-detection-bypass
-      - 093-emulator-detection-bypass
-      - 091-anti-frida-anti-debug
-      - 094-anti-debug-tracerpid
-      - 092-defeat-integrity-check
-      - 096-play-integrity-bypass
-      - 012-patch-rebuild-resign
+      - 08-root-detection-bypass
+      - 09-emulator-detection-bypass
+      - 10-anti-frida-anti-debug
+      - 11-anti-debug-tracerpid
+      - 12-defeat-integrity-check
+      - 13-play-integrity-bypass
+      - 14-patch-rebuild-resign
     beats:
-      009-root-detection-bypass: >
+      08-root-detection-bypass: >
         Day three. VaultGuard, the bank's in-house protection SDK, takes one look
         at your rooted phone and locks up. Show that a check running on a device
         you control can't decide what that device is.
-      093-emulator-detection-bypass: >
+      09-emulator-detection-bypass: >
         Next, VaultBank notices it isn't running on a real handset. The same
         lesson applies to a different check.
-      091-anti-frida-anti-debug: >
+      10-anti-frida-anti-debug: >
         Your instrumentation gets spotted and the app shuts itself down. Stay
         attached anyway.
-      094-anti-debug-tracerpid: >
+      11-anti-debug-tracerpid: >
         It also watches its own process for anyone attached to it. Make it see
         nothing.
-      092-defeat-integrity-check: >
+      12-defeat-integrity-check: >
         The app verifies it hasn't been altered before it unlocks anything. Find
         out what that check really rests on.
-      096-play-integrity-bypass: >
+      13-play-integrity-bypass: >
         The last gate asks for a device-integrity verdict, and the decision is
         made on the phone. Show the client why that verdict has to be checked
         on their server instead.
-      012-patch-rebuild-resign: >
+      14-patch-rebuild-resign: >
         Hooks disappear when the app restarts. Close the phase with a modified
         build of your own that the phone accepts and that stays changed.
 
@@ -114,15 +114,15 @@ modules:
     story: >
       With the defences out of the way, the app is yours to explore. Start with
       what it leaves behind on the phone.
-    tasks: [021-secrets-in-prefs, 022-sensitive-data-in-logs, 023-adb-backup-extraction]
+    tasks: [15-secrets-in-prefs, 16-sensitive-data-in-logs, 17-adb-backup-extraction]
     beats:
-      021-secrets-in-prefs: >
+      15-secrets-in-prefs: >
         Open VaultBank's private storage. Apps keep things there "for
         convenience". Find what it kept, and how well it hid it.
-      022-sensitive-data-in-logs: >
+      16-sensitive-data-in-logs: >
         Developers love logging, and debug lines have a way of shipping. Use the
         app and read what it writes to the system log.
-      023-adb-backup-extraction: >
+      17-adb-backup-extraction: >
         The manifest says backups are allowed. A backup of the app is sitting on
         the phone. Find out what it gives away.
 
@@ -131,12 +131,12 @@ modules:
     story: >
       Some of what you found on the phone is encrypted. Find out whether the
       encryption protects anything.
-    tasks: [031-decrypt-recovered-key, 032-break-weak-crypto]
+    tasks: [18-decrypt-recovered-key, 19-break-weak-crypto]
     beats:
-      031-decrypt-recovered-key: >
+      18-decrypt-recovered-key: >
         A file in the app's storage is encrypted. Your reverse-engineering notes
         from phase two may already hold the key.
-      032-break-weak-crypto: >
+      19-break-weak-crypto: >
         Another value uses a cipher mode and a key choice the CISO should hear
         about. Recover it and explain why the design fails.
 
@@ -146,21 +146,21 @@ modules:
       Other apps live on the same phone. What does VaultBank expose to them:
       screens, data, and privileged actions?
     tasks:
-      - 081-exported-component-deeplink
-      - 082-webview-jsbridge-exploit
-      - 083-leaky-content-provider
-      - 084-confused-deputy-privesc
+      - 20-exported-component-deeplink
+      - 21-webview-jsbridge-exploit
+      - 22-leaky-content-provider
+      - 23-confused-deputy-privesc
     beats:
-      081-exported-component-deeplink: >
+      20-exported-component-deeplink: >
         Start with the screens. One of them was meant to sit behind the login,
         yet the manifest lets anything on the phone open it.
-      082-webview-jsbridge-exploit: >
+      21-webview-jsbridge-exploit: >
         The in-app support chat is a web page wired straight into app code. Look
         at what that bridge lets a page do.
-      083-leaky-content-provider: >
+      22-leaky-content-provider: >
         The app shares data with the rest of the phone through a provider. Check
         who can read it.
-      084-confused-deputy-privesc: >
+      23-confused-deputy-privesc: >
         A helper component performs privileged work for whoever asks. Ask.
 
   - id: "8"
@@ -168,15 +168,15 @@ modules:
     story: >
       Day six. Get between VaultBank and its servers and read what crosses the
       wire, including from the bank's Pulse companion app.
-    tasks: [061-bypass-ssl-pinning, 051-cleartext-traffic-leak, 005-intercept-api-call]
+    tasks: [24-bypass-ssl-pinning, 25-cleartext-traffic-leak, 26-intercept-api-call]
     beats:
-      061-bypass-ssl-pinning: >
+      24-bypass-ssl-pinning: >
         VaultBank pins its certificates, so your proxy is refused. Get the app to
         accept your proxy so you can see its traffic.
-      051-cleartext-traffic-leak: >
+      25-cleartext-traffic-leak: >
         The traffic is flowing through you. Most of it is encrypted, but not all
         of it. Find what goes out in the clear.
-      005-intercept-api-call: >
+      26-intercept-api-call: >
         VaultBank's Pulse companion app, enrolled with your code, phones home on
         a schedule. Catch the device token it sends.
 
@@ -185,12 +185,12 @@ modules:
     story: >
       The traffic points at the staging API. The app trusts the server; check
       whether the server trusts the app too much.
-    tasks: [071-idor-backend, 072-broken-auth-token-forgery]
+    tasks: [27-idor-backend, 28-broken-auth-token-forgery]
     beats:
-      071-idor-backend: >
+      27-idor-backend: >
         Your test account can look up its own orders. Check whether the API
         verifies who is asking.
-      072-broken-auth-token-forgery: >
+      28-broken-auth-token-forgery: >
         The API hands out signed tokens. Check how carefully it reads them.
 
   - id: "10"
@@ -198,9 +198,9 @@ modules:
     story: >
       Before you write up, the privacy team has one question: what customer data
       leaves the phone for someone other than the bank?
-    tasks: [104-pii-third-party-leak]
+    tasks: [29-pii-third-party-leak]
     beats:
-      104-pii-third-party-leak: >
+      29-pii-third-party-leak: >
         VaultBank bundles analytics and ad SDKs. Watch what they send on startup
         and find the personal data that shouldn't be there.
 
@@ -209,9 +209,9 @@ modules:
     story: >
       Launch eve. The board wants one story, not thirty findings: chain what you
       found into a single end-to-end result.
-    tasks: [101-full-chain]
+    tasks: [30-full-chain]
     beats:
-      101-full-chain: >
+      30-full-chain: >
         Put the engagement together: from the shipped build to the bank's master
         vault, using what you learned in each phase. This is the finding that
         opens your report.

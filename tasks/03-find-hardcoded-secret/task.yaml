@@ -1,0 +1,24 @@
+id: "03-find-hardcoded-secret"
+title: "Find the Hardcoded API Secret"
+module: "2"
+order_index: 1
+prereqs: [02-apk-anatomy-recon]
+domain: "static-re"
+masvs: ["MASVS-STORAGE-1"]
+
+mastg_refs: ["MASTG-TECH-0023"]  # "Reviewing decompiled Java/Kotlin code"
+difficulty: 1
+objective: >
+  VaultBank talks to its backend with an API key the developers hardcoded into
+  the binary. Your lab workspace holds YOUR copy of the app (MASDojo-yours.apk),
+  in which that key is unique to you. Pull the installed APK to see where apps
+  live on the device, then decompile your copy with jadx in the terminal, find the
+  embedded key, and submit it.
+success_type: "static_assert"
+submission_schema:
+  value: "string"   # the recovered API key, e.g. msd_live_sk_xxxxxxxx
+time_estimate_min: 20
+is_reference: true
+grader_status: "implemented"
+app_package: "org.masdojo.vaultbank"
+launch_activity: ".MainActivity"

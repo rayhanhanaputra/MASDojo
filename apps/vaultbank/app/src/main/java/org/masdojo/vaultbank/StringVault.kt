@@ -3,7 +3,7 @@ package org.masdojo.vaultbank
 /**
  * String-encryption as an anti-static-analysis layer (RASP technique).
  *
- * VULNERABILITY (MASVS-RESILIENCE-3, task 095): to keep sensitive constants out
+ * VULNERABILITY (MASVS-RESILIENCE-3, task 05): to keep sensitive constants out
  * of a `strings` dump or a casual jadx read, the app stores them XOR-encrypted
  * and decodes them at runtime. This *raises the bar* for static analysis but is
  * not a secret: the key and the ciphertext both ship in the binary, so anyone who

@@ -1,0 +1,24 @@
+id: "26-intercept-api-call"
+title: "Intercept & Capture the API Call"
+module: "8"
+order_index: 3
+prereqs: [25-cleartext-traffic-leak]
+domain: "network"
+masvs: ["MASVS-NETWORK-1"]
+mastg_refs: ["MASTG-TECH-0011"]  
+difficulty: 3
+objective: >
+  Pulse enrolls with your code (the lab launches it enrolled as you), the server issues it a device
+  token, and the app phones home with that token over cleartext HTTP. Stand up an
+  intercepting proxy, capture the telemetry request, and submit the device token
+  you observed. It exists only on the wire and is unique to you. The runner
+  re-runs Pulse through mitmproxy, enrolled as you, and verifies the value.
+success_type: "network_assert"
+submission_schema:
+  value: "string"   # the device_token observed in the intercepted request
+time_estimate_min: 30
+is_reference: true
+grader_status: "implemented"
+app_package: "org.masdojo.pulse"
+launch_activity: ".MainActivity"
+interaction_wait_sec: 15

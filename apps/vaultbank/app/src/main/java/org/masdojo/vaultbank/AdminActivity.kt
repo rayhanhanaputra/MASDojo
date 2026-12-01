@@ -8,7 +8,7 @@ import androidx.appcompat.app.AppCompatActivity
 /**
  * Internal admin console.
  *
- * VULNERABILITY (MASVS-PLATFORM-1, task 081): this activity is exported with a
+ * VULNERABILITY (MASVS-PLATFORM-1, task 20): this activity is exported with a
  * `vaultbank://admin` deep link and no authentication check, so it can be
  * launched directly — bypassing login entirely — via:
  *   adb shell am start -W -a android.intent.action.VIEW -d "vaultbank://admin"

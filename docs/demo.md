@@ -34,7 +34,7 @@ Confirm the runner booted the AVD and saved its clean snapshot (runner logs:
 
 2. **Static (`001` ⭐ Find the Hardcoded API Secret).** In a terminal:
    ```bash
-   jadx -d /tmp/sn tasks/001-find-hardcoded-secret/app/target.apk
+   jadx -d /tmp/sn tasks/03-find-hardcoded-secret/app/target.apk
    grep -rn "msd_live_sk_" /tmp/sn
    ```
    Paste the recovered key into the task's submit box → **PASS**, with the two

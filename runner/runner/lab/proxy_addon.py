@@ -32,7 +32,7 @@ from runner.lab import keys
 BODY_CAP = 64 * 1024
 SINK_SUFFIXES = (".example", ".test", ".invalid", ".example.com", ".example.net", ".example.org")
 HOLD_TIMEOUT_SEC = 300
-# The vault API the pinned client calls (task 061); the sinkhole's answer.
+# The vault API the pinned client calls (task 24); the sinkhole's answer.
 APP_ROUTES = {
     ("GET", "api.vaultbank.example", "/v1/vault/status"): {
         "vault": "online",

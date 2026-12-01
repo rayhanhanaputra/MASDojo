@@ -1,5 +1,5 @@
 """The vulnerable API must be genuinely exploitable per learner, and the flags it
-releases must equal what each task's seeded generator expects (071 IDOR, 072 JWT
+releases must equal what each task's seeded generator expects (27 IDOR, 28 JWT
 alg:none, 101 capstone) — the vulnapi <-> grader parity contract."""
 
 from __future__ import annotations
@@ -48,7 +48,7 @@ def _login(handle: str) -> dict:
 
 
 def test_idor_reads_another_users_order_with_this_learners_flag():
-    spec, mod = _gen("071-idor-backend", "learner-A")
+    spec, mod = _gen("27-idor-backend", "learner-A")
     handle = mod._handle("learner-A")
     hdr = _login(handle)
     own = mod._own_order(handle)
@@ -62,15 +62,15 @@ def test_idor_reads_another_users_order_with_this_learners_flag():
 
 
 def test_flags_differ_per_learner_and_per_install():
-    a, mod = _gen("072-broken-auth-token-forgery", "learner-A")
-    b, _ = _gen("072-broken-auth-token-forgery", "learner-B")
+    a, mod = _gen("28-broken-auth-token-forgery", "learner-A")
+    b, _ = _gen("28-broken-auth-token-forgery", "learner-B")
     assert a["answer"] != b["answer"]
     h = mod._handle("learner-A")
     assert vulnapi.flag_for("072", h) != vulnapi.flag_for("072", h, salt="another-install")
 
 
 @pytest.mark.parametrize(
-    "task_id,path", [("072-broken-auth-token-forgery", "/admin/ledger"), ("101-full-chain", "/admin/vault")]
+    "task_id,path", [("28-broken-auth-token-forgery", "/admin/ledger"), ("30-full-chain", "/admin/vault")]
 )
 def test_admin_requires_forged_alg_none_token_as_yourself(task_id, path):
     spec, mod = _gen(task_id, "learner-A")
@@ -85,7 +85,7 @@ def test_admin_requires_forged_alg_none_token_as_yourself(task_id, path):
 
 
 def test_jwt_in_the_brief_is_a_real_token_for_the_learner():
-    spec, mod = _gen("072-broken-auth-token-forgery", "learner-A")
+    spec, mod = _gen("28-broken-auth-token-forgery", "learner-A")
     tok = next(ln for ln in spec["files"]["jwt.txt"].splitlines() if ln.startswith("eyJ"))
     hdr = {"Authorization": f"Bearer {tok}"}
     assert client.get("/admin/ledger", headers=hdr).status_code == 403  # valid, but role=user
@@ -103,18 +103,18 @@ def test_login_requires_a_lab_handle_and_auth_is_enforced():
 def test_pulse_enrollment_token_parity_across_server_vulnapi_and_grader():
     """005: the token the app is issued (by vulnapi, or the runner's bundled mock
     backend) must equal what the grader expects for that learner."""
-    spec, _ = _gen("005-intercept-api-call", "learner-A")
+    spec, _ = _gen("26-intercept-api-call", "learner-A")
     code = spec["launch_extras"]["enroll"]
     r = client.post("/api/v1/enroll", data={"code": code})
     assert r.status_code == 200 and r.json()["device_token"] == spec["answer"]
     assert client.post("/api/v1/enroll", data={"code": ""}).status_code == 400
 
     srv_spec = importlib.util.spec_from_file_location(
-        "pulse_server", TASKS / "005-intercept-api-call" / "backend" / "server.py"
+        "pulse_server", TASKS / "26-intercept-api-call" / "backend" / "server.py"
     )
     srv = importlib.util.module_from_spec(srv_spec)
     srv_spec.loader.exec_module(srv)
     assert srv.pulse_token(code) == spec["answer"]
-    other, _ = _gen("005-intercept-api-call", "learner-B")
+    other, _ = _gen("26-intercept-api-call", "learner-B")
     assert other["answer"] != spec["answer"]
     assert spec["answer"] not in json.dumps(spec["files"])

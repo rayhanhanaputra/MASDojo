@@ -1,0 +1,24 @@
+id: 23-confused-deputy-privesc
+title: Confused-Deputy Privilege Re-Delegation
+module: "7"
+order_index: 4
+prereqs: [22-leaky-content-provider]
+domain: platform
+masvs:
+- MASVS-PLATFORM-1
+mastg_refs:
+- MASTG-TECH-0029
+difficulty: 3
+objective: >
+  VaultBank ships a "privilege helper" broadcast receiver that mints an
+  elevation grant. Pull the installed APK and use its manifest and code to
+  show the receiver is exported with no permission and never checks who called
+  it - then act as that low-privileged caller: send the broadcast from the
+  shell and recover the elevation grant it hands back.
+success_type: flag
+submission_schema:
+  flag: string
+time_estimate_min: 30
+is_reference: false
+grader_status: implemented
+app_package: org.masdojo.vaultbank

@@ -1,0 +1,23 @@
+id: 02-apk-anatomy-recon
+title: APK Anatomy & Recon
+module: "1"
+order_index: 2
+prereqs: [01-lab-setup-check]
+domain: foundations
+masvs:
+- MASVS-CODE
+mastg_refs:
+- MASTG-TECH-0007
+difficulty: 1
+objective: >
+  First contact with VaultBank. In the lab terminal, pull the installed APK off
+  the device (`pm path`, `adb pull`), decode it with `apktool d`, and map its
+  components and permissions. Then sweep the decoded resources of the internal
+  Recon build in your workspace: a leftover debug secret hides among the strings,
+  base64-encoded. Find the odd one out and decode it.
+success_type: static_assert
+submission_schema:
+  value: string
+time_estimate_min: 20
+is_reference: false
+grader_status: implemented

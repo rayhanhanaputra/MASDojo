@@ -68,7 +68,7 @@ def test_device_and_solved_checks():
 @pytest.mark.parametrize("bad", ["", "/etc/passwd", "../x.apk", "a/../../b", "x'; rm -rf /", "a\nb"])
 def test_read_file_rejects_paths_outside_workspace(bad):
     with pytest.raises(ValueError):
-        lab_workspace.read_file("c", 1, "012-patch-rebuild-resign", bad, 10)
+        lab_workspace.read_file("c", 1, "14-patch-rebuild-resign", bad, 10)
 
 
 def test_tar_skips_traversal():

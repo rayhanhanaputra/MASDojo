@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- Cleartext is permitted app-wide (task 051). A real app would set this
+    <!-- Cleartext is permitted app-wide (task 25). A real app would set this
          to false. -->
     <base-config cleartextTrafficPermitted="true" />
 
     <!-- Declarative certificate pinning for the API host (MASVS-NETWORK-2).
          The OkHttp CertificatePinner in ApiConfig.kt pins the same host in
-         code; both are bypass targets for task 061. The pins only govern TLS:
+         code; both are bypass targets for task 24. The pins only govern TLS:
          cleartext stays permitted here too, because the login deliberately
-         goes over plain HTTP (task 051) and must reach the learner's proxy. -->
+         goes over plain HTTP (task 25) and must reach the learner's proxy. -->
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="true">api.vaultbank.example</domain>
         <!-- A debugging leftover in the release build: user-installed CAs are
              trusted and override the pins below, so a proxy CA gets through
              the platform checks. The pin in code (ApiConfig.pinnedVaultCall)
-             is what still stops interception (task 061). -->
+             is what still stops interception (task 24). -->
         <trust-anchors>
             <certificates src="system" />
             <certificates src="user" overridePins="true" />

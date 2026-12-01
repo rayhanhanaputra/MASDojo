@@ -33,7 +33,7 @@ def _load_grader(task_dir: Path):
 def test_task001_seeded_pass_and_fail():
     from runner.seeds import generate_challenge
 
-    task = TASKS / "001-find-hardcoded-secret"
+    task = TASKS / "03-find-hardcoded-secret"
     grade = _load_grader(task).grade
     seed = "learner-a"
     secret = generate_challenge(task, seed)["answer"]
@@ -65,7 +65,7 @@ def _telemetry_capture(token: str) -> NetworkCapture:
 def test_task005_network_pass_and_fail():
     from runner.seeds import generate_challenge
 
-    task = TASKS / "005-intercept-api-call"
+    task = TASKS / "26-intercept-api-call"
     grade = _load_grader(task).grade
     seed = "learner-a"
     token = generate_challenge(task, seed)["answer"]
@@ -166,7 +166,7 @@ class _FakeEmu:
 
 
 def _grade009(submission, baseline_log, hooked_log):
-    task = TASKS / "009-root-detection-bypass"
+    task = TASKS / "08-root-detection-bypass"
     grade = _load_grader(task).grade
     emu = _FakeEmu(baseline_log, hooked_log)
     return grade(
@@ -222,7 +222,7 @@ def test_task009_empty_script_fails_fast():
 def test_task009_dry_run_static_fallback():
     """With no device (NullDevice facets) the grader statically validates the
     script so the task stays solvable for self-study."""
-    task = TASKS / "009-root-detection-bypass"
+    task = TASKS / "08-root-detection-bypass"
     grade = _load_grader(task).grade
 
     ok = grade(GradingContext.build(submission={"script": _HOOK}, package_dir=task, log=logger))
@@ -243,7 +243,7 @@ def test_task009_script_that_fails_to_load_is_a_clean_fail():
                 raise ScriptLoadError("script(line 1): SyntaxError: expecting ';'")
             return super().spawn_and_inject(package, script)
 
-    task = TASKS / "009-root-detection-bypass"
+    task = TASKS / "08-root-detection-bypass"
     emu = _BrokenScriptEmu("W VaultGuard: MASDOJO_DENIED\n", "")
     res = _load_grader(task).grade(
         GradingContext.build(

@@ -8,7 +8,7 @@ import android.util.Log
 /**
  * "Privilege helper" broadcast receiver — a userland confused deputy.
  *
- * VULNERABILITY (MASVS-PLATFORM-1, task 084): this receiver performs a PRIVILEGED
+ * VULNERABILITY (MASVS-PLATFORM-1, task 23): this receiver performs a PRIVILEGED
  * action — minting an elevation grant that unlocks the admin capability — on
  * behalf of ANY caller. It is exported, declares no `android:permission`, and
  * never verifies who sent the intent. So a lower-privileged caller (another app,

@@ -1,0 +1,25 @@
+id: 13-play-integrity-bypass
+title: Forge a Play-Integrity / Attestation Verdict
+module: "4"
+order_index: 6
+prereqs: [12-defeat-integrity-check]
+domain: rasp-bypass
+masvs:
+- MASVS-RESILIENCE-1
+mastg_refs:
+- MASTG-TECH-0043
+difficulty: 5
+objective: >
+  VaultBank guards its highest-value reward behind a Play-Integrity /
+  SafetyNet-style attestation verdict - but it trusts a verdict it computes
+  locally, never a server-signed token. Because the "genuine device" decision
+  never leaves the process, hook the attestation gate so it reports a passing
+  verdict and unlock the reward.
+success_type: frida_assert
+submission_schema:
+  script: string
+time_estimate_min: 40
+is_reference: false
+grader_status: implemented
+app_package: org.masdojo.vaultbank
+launch_activity: .RaspLabActivity

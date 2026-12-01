@@ -1,0 +1,22 @@
+id: 20-exported-component-deeplink
+title: Exported Component / Deep Link Abuse
+module: "7"
+order_index: 1
+prereqs: [19-break-weak-crypto]
+domain: platform
+masvs:
+- MASVS-PLATFORM-1
+mastg_refs:
+- MASTG-TECH-0029
+difficulty: 4
+objective: >
+  VaultBank has an admin console that should only appear after login. Pull the
+  installed APK and use its manifest to show the activity is exported with a
+  deep link and no caller check, then launch it directly from the shell -
+  skipping auth - and recover the flag that screen reveals on the device.
+success_type: flag
+submission_schema:
+  flag: string
+time_estimate_min: 40
+is_reference: false
+grader_status: implemented

@@ -7,7 +7,7 @@ import java.security.MessageDigest
 /**
  * Verifies the APK hasn't been re-signed after tampering.
  *
- * VULNERABILITY (MASVS-RESILIENCE-4, task 092): the integrity decision is a
+ * VULNERABILITY (MASVS-RESILIENCE-4, task 12): the integrity decision is a
  * single in-process comparison against a hardcoded signature digest. After a
  * learner patches and re-signs the APK the digest changes, but hooking
  * isValidSignature() to return true (or patching the comparison in smali)

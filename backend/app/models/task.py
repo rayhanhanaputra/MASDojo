@@ -11,7 +11,7 @@ from app.db.base import Base, TimestampMixin
 class Task(Base, TimestampMixin):
     __tablename__ = "tasks"
 
-    # Slug id from task.yaml, e.g. "001-find-hardcoded-secret".
+    # Slug id from task.yaml, e.g. "03-find-hardcoded-secret".
     id: Mapped[str] = mapped_column(String(120), primary_key=True)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     # Module label for grouping/ordering, e.g. "1" or "0".

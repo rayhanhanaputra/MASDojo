@@ -58,15 +58,15 @@ PY
 }
 
 echo "==> 001 static_assert, seeded (own PASS, public key FAIL)"
-submit_and_wait "001-find-hardcoded-secret" "{\"value\":\"$(answer_for 001-find-hardcoded-secret)\"}" passed
-submit_and_wait "001-find-hardcoded-secret" '{"value":"msd_live_sk_8f3c1d77a94b42e0b6c5e9f0a1d2c3b4"}' failed
+submit_and_wait "03-find-hardcoded-secret" "{\"value\":\"$(answer_for 03-find-hardcoded-secret)\"}" passed
+submit_and_wait "03-find-hardcoded-secret" '{"value":"msd_live_sk_8f3c1d77a94b42e0b6c5e9f0a1d2c3b4"}' failed
 
 echo "==> 005 network_assert, seeded (own PASS, old public token FAIL)"
-submit_and_wait "005-intercept-api-call" "{\"value\":\"$(answer_for 005-intercept-api-call)\"}" passed
-submit_and_wait "005-intercept-api-call" '{"value":"FLAG{n3tw0rk_1nt3rc3pt3d}"}' failed
+submit_and_wait "26-intercept-api-call" "{\"value\":\"$(answer_for 26-intercept-api-call)\"}" passed
+submit_and_wait "26-intercept-api-call" '{"value":"FLAG{n3tw0rk_1nt3rc3pt3d}"}' failed
 
 echo "==> 009 frida_assert (PASS then FAIL)"
-submit_and_wait "009-root-detection-bypass" "{\"script\":$(python3 -c "import json,sys;print(json.dumps('$FRIDA_BYPASS'))")}" passed
-submit_and_wait "009-root-detection-bypass" '{"script":"Java.perform(function(){});"}' failed
+submit_and_wait "08-root-detection-bypass" "{\"script\":$(python3 -c "import json,sys;print(json.dumps('$FRIDA_BYPASS'))")}" passed
+submit_and_wait "08-root-detection-bypass" '{"script":"Java.perform(function(){});"}' failed
 
 echo "==> all live PASS/FAIL assertions held"

@@ -9,10 +9,10 @@ import javax.crypto.spec.SecretKeySpec
  * "Encrypts" card data before it leaves the app.
  *
  * Vulnerabilities:
- *  - MASVS-CRYPTO-1/2 (task 032): AES in ECB mode with a hardcoded key. ECB
+ *  - MASVS-CRYPTO-1/2 (task 19): AES in ECB mode with a hardcoded key. ECB
  *    leaks structure (identical plaintext blocks -> identical ciphertext) and
  *    the static key means anyone with the APK can decrypt.
- *  - MASVS-CRYPTO-1 (task 031): AES-CBC where the IV is prepended to the
+ *  - MASVS-CRYPTO-1 (task 18): AES-CBC where the IV is prepended to the
  *    ciphertext and the key is the same recoverable constant.
  */
 object CryptoVault {
@@ -27,14 +27,14 @@ object CryptoVault {
         "AES",
     )
 
-    /** ECB — no IV, deterministic (task 032). */
+    /** ECB — no IV, deterministic (task 19). */
     fun encryptEcb(plaintext: String): String {
         val c = Cipher.getInstance("AES/ECB/PKCS5Padding")
         c.init(Cipher.ENCRYPT_MODE, ecbKey)
         return Base64.encodeToString(c.doFinal(plaintext.toByteArray()), Base64.NO_WRAP)
     }
 
-    /** CBC with the IV prepended to the ciphertext (task 031). */
+    /** CBC with the IV prepended to the ciphertext (task 18). */
     fun encryptCbc(plaintext: String, iv: ByteArray): String {
         val c = Cipher.getInstance("AES/CBC/PKCS5Padding")
         c.init(Cipher.ENCRYPT_MODE, cbcKey, IvParameterSpec(iv))

@@ -7,7 +7,7 @@ import java.net.Socket
 /**
  * Client-side anti-instrumentation / anti-Frida check (RASP technique).
  *
- * VULNERABILITY (MASVS-RESILIENCE-2/3, task 091): the app tries to detect a
+ * VULNERABILITY (MASVS-RESILIENCE-2/3, task 10): the app tries to detect a
  * dynamic-instrumentation toolkit (Frida) attached to its own process and bail
  * out before a hook can reach the gated feature. It looks for the canonical
  * Frida tells — the agent's mappings in `/proc/self/maps`, the default
