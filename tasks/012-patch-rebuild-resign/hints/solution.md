@@ -6,7 +6,7 @@ apktool d MASDojo.apk -o vb
 # In vb/smali*/org/masdojo/vaultbank/DashboardActivity.smali, isPremiumUser():
 #   const/4 v0, 0x0   ->   const/4 v0, 0x1
 apktool b vb -o vb-patched.apk
-zipalign -f 4 vb-patched.apk vb-aligned.apk
+zipalign -p -f 4 vb-patched.apk vb-aligned.apk
 apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android vb-aligned.apk
 ```
 

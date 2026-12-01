@@ -504,8 +504,24 @@ class LabAgent:
         self.dev.sh("sh /data/local/tmp/.masdojo_run.sh; rm -f /data/local/tmp/.masdojo_run.sh", timeout=120)
 
     def _launch(self, active: dict) -> None:
-        package, activity, extras = active["package"], active.get("activity"), active.get("extras") or {}
+        """Start the target and make sure it is on screen. Right after a grading
+        run or a reinstall the first start can be swallowed (screen asleep,
+        another app finishing), so wait for it, and start it once more if needed."""
+        package = active["package"]
+        self.dev.sh("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard", timeout=10)
         self.dev.sh(f"am force-stop {shlex.quote(package)}", timeout=15)
+        fg = ""
+        for _attempt in range(2):
+            self._start(active)
+            for _ in range(16):
+                fg = self.dev.foreground()
+                if fg == package:
+                    return
+                time.sleep(0.5)
+        raise RuntimeError(f"{package} did not come to the foreground (on screen: {fg or 'nothing'})")
+
+    def _start(self, active: dict) -> None:
+        package, activity, extras = active["package"], active.get("activity"), active.get("extras") or {}
         if activity:
             args = "".join(f" --es {shlex.quote(str(k))} {shlex.quote(str(v))}" for k, v in extras.items())
             self.dev.sh(f"am start -W -n {shlex.quote(package + '/' + activity)}{args}", timeout=30)
@@ -520,9 +536,6 @@ class LabAgent:
             if "/" not in comp:
                 raise RuntimeError(f"{package} has no launcher activity")
             self.dev.sh(f"am start -W -n {shlex.quote(comp)}", timeout=30)
-        fg = self.dev.foreground()
-        if fg != package:
-            raise RuntimeError(f"{package} did not come to the foreground (on screen: {fg or 'nothing'})")
 
     def _register_sinks(self, device: dict) -> None:
         """Responses for the scenario's stand-in hosts (*.example, ...)."""

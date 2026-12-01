@@ -29,9 +29,10 @@ steps:
   - title: Rebuild, align and sign
     body: >
       Rebuild with apktool, align, create a key once, and sign. Put the result
-      at `dist/vaultbank-patched.apk`.
+      at `dist/vaultbank-patched.apk`. Align with `-p`: the app ships native
+      libraries, and Android refuses an APK whose libraries aren't page-aligned.
     tool: terminal
-    cmd: "mkdir -p dist && apktool b vb -o dist/unsigned.apk && zipalign -f 4 dist/unsigned.apk dist/aligned.apk && (test -f key.jks || keytool -genkeypair -keystore key.jks -alias lab -keyalg RSA -validity 365 -storepass labpass -keypass labpass -dname CN=lab) && apksigner sign --ks key.jks --ks-pass pass:labpass --out dist/vaultbank-patched.apk dist/aligned.apk"
+    cmd: "mkdir -p dist && apktool b vb -o dist/unsigned.apk && zipalign -p -f 4 dist/unsigned.apk dist/aligned.apk && (test -f key.jks || keytool -genkeypair -keystore key.jks -alias lab -keyalg RSA -validity 365 -storepass labpass -keypass labpass -dname CN=lab) && apksigner sign --ks key.jks --ks-pass pass:labpass --out dist/vaultbank-patched.apk dist/aligned.apk"
   - title: Install your build
     body: >
       Your build is signed with a different key, so the original has to go
