@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 import shlex
 import subprocess
 import threading
@@ -38,9 +39,9 @@ KEYMAP = {
 }
 
 
-def _jpeg(img: Any, quality: int = 78) -> bytes:
+def _jpeg(img: Any, quality: int = 92) -> bytes:
     buf = io.BytesIO()
-    img.save(buf, format="JPEG", quality=quality)
+    img.save(buf, format="JPEG", quality=quality, subsampling=0, optimize=True)
     return buf.getvalue()
 
 
@@ -54,13 +55,23 @@ class Screen:
         self.grpc = None
         self.width = self.height = 0
         self.mode = "adb"
+        # The tiny workshop AVD reports a 320x640 physical display to gRPC even
+        # after Android applies a higher wm-size override. Prefer adb screencap on
+        # that AVD so the browser receives the real 720x1440 framebuffer instead
+        # of enlarging a low-resolution stream.
+        prefer_adb = os.environ.get("MASDOJO_SCREEN_TRANSPORT") == "adb"
         try:
+            if prefer_adb:
+                raise RuntimeError("adb screen transport requested")
             from runner.lab.emulator_grpc import EmulatorGrpc
 
             self.grpc = EmulatorGrpc(serial, sdk_root)
             self.width, self.height = self.grpc.width, self.grpc.height
+            if self.width < 600:
+                raise RuntimeError(f"gRPC framebuffer is only {self.width}x{self.height}")
             self.mode = "grpc"
         except Exception as exc:  # noqa: BLE001 - any failure means "use adb"
+            self.grpc = None
             logger.info("emulator gRPC unavailable ({}); using adb screencap", exc)
             self._probe_adb_size()
         self._busy_lock = threading.Lock()

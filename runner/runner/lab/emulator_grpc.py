@@ -89,13 +89,17 @@ class EmulatorGrpc:
         self.stub = pb_grpc.EmulatorControllerStub(self._channel)
         token = info.get("grpc.token")
         self._md = [("authorization", f"Bearer {token}")] if token else []
-        shot = self.stub.getScreenshot(self.pb.ImageFormat(format=self.pb.ImageFormat.PNG), metadata=self._md, timeout=5)
+        shot = self.stub.getScreenshot(
+            self.pb.ImageFormat(format=self.pb.ImageFormat.PNG, width=720, height=1440),
+            metadata=self._md,
+            timeout=5,
+        )
         self.width, self.height = shot.format.width, shot.format.height
         self._stream = None
 
     def frames(self) -> Iterator[tuple[bytes, int, int]]:
         """Raw RGB888 frames, pushed by the emulator whenever the screen changes."""
-        fmt = self.pb.ImageFormat(format=self.pb.ImageFormat.RGB888)
+        fmt = self.pb.ImageFormat(format=self.pb.ImageFormat.RGB888, width=720, height=1440)
         self._stream = self.stub.streamScreenshot(fmt, metadata=self._md)
         for img in self._stream:
             w, h = img.format.width, img.format.height
