@@ -62,11 +62,11 @@ def _default_steps(task_id: str) -> dict | None:
             {"title": "Reach the staging API", "tool": "terminal",
              "cmd": "curl -si http://localhost:8091/docs | head -5",
              "body": "The staging API answers on `localhost:8091` from your terminal. Its interactive docs list every route.",
-             "check": {"type": "terminal", "output": r"HTTP/1\.[01] \d{3}"}},
+             "check": {"type": "terminal", "output": r"HTTP/1\.[01] \d{3}|\{\s*\"(detail|openapi|status)\"|<title>"}},
             {"title": "Map its routes", "tool": "terminal",
              "cmd": "curl -s http://localhost:8091/openapi.json | jq '.paths | keys'",
              "body": "Read the OpenAPI document and note which routes take an identity or a token.",
-             "check": {"type": "terminal", "output": r"\[\s*\"/"}},
+             "check": {"type": "terminal", "output": r"\[\s*\"/|\"paths\"\s*:"}},
             {"title": "Test the objective and write it up", "tool": "terminal",
              "body": "Work the objective with `curl`. Keep the requests and responses that prove the finding."},
             submit,
@@ -163,6 +163,9 @@ def _flow_matches(chk: dict, f: dict, since: float) -> bool:
 
 # Steps that give a command but no explicit check tick when the command's
 # characteristic output shows up in the learner's terminal.
+# What frida prints once it is attached to (or has spawned) an app.
+_FRIDA_RAN = r"Spawned `|Attaching\.\.\.|\[\S+::[^\]]+\]->|Connected to"
+
 _CMD_OUTPUT = [
     (re.compile(r"\badb\b.*\bpull\b"), r"\d+ files? pulled"),
     (re.compile(r"\bapktool\s+(d|decode)\b"), r"I: (Baksmaling|Decoding|Copying|Loading resource)"),
@@ -170,6 +173,7 @@ _CMD_OUTPUT = [
     (re.compile(r"\bjadx\b"), r"INFO\s+-\s+done|processing \.\.\."),
     (re.compile(r"\bpm path\b"), r"package:/"),
     (re.compile(r"\bfrida-ps\b"), r"PID\s+Name"),
+    (re.compile(r"\bfrida\s"), _FRIDA_RAN),
     (re.compile(r"\bcontent query\b"), r"Row: \d"),
     (re.compile(r"\bam start\b"), r"Starting: Intent"),
     (re.compile(r"\bam broadcast\b"), r"Broadcast completed"),
@@ -190,12 +194,21 @@ def _cmd_words(cmd: str) -> list[str]:
     Shell plumbing (`$(...)`, redirects, quoted patterns) is dropped so a
     learner's equivalent spelling still counts."""
     words: list[str] = []
-    for w in cmd.split():
+    raw = cmd.split()
+    pattern_pending = bool(raw) and raw[0] in ("grep", "egrep", "rg")
+    for w in raw:
         if w in _SEP:
             break
-        w = w.strip("'\"")
-        if not w or any(c in w for c in "$()<>`[]*\\^\"'") or w.startswith("2>"):
+        if pattern_pending and words and not w.startswith("-"):
+            # grep's pattern is the learner's choice; skip it (and, if quoted,
+            # the rest of it), keep the files it searches.
+            pattern_pending = w[0] in "'\"" and not (len(w) > 1 and w[-1] == w[0])
             continue
+        if "*" in w and not w.startswith(("'", '"')):
+            w = w.split("*", 1)[0]  # smali*/ -> smali: the folder still counts
+        w = w.strip("'\"")
+        if not w or w.startswith("-") or any(c in w for c in "$()<>`[]*\\^\"'") or w.startswith("2>"):
+            continue  # flags are optional; plumbing and patterns vary
         words.append(w)
     return words
 
@@ -203,32 +216,37 @@ def _cmd_words(cmd: str) -> list[str]:
 def ran(cmd: str, transcript: str) -> bool:
     """Did the learner run this command, in their own way?
 
-    The program has to have been run, and every argument has to show up in
-    something they ran, in any order and split over as many commands as they
-    like: `cat a b` counts as `cat a` then `cat b`, and `adb shell ls x` counts
-    as `adb shell` followed by `ls x` inside the device shell."""
+    Every argument (the files and targets; flags are optional) has to show up
+    in something they ran, with any tool (`if=blob.bin` uses blob.bin), in any
+    order and split over as many commands as they like: `cat a b` counts as `cat a` then `cat b`,
+    `adb shell ls -la x` counts as `adb shell` followed by `ls x` inside the
+    device shell."""
     words = _cmd_words(cmd)
     if not words:
         return False
     lines = [set(l.replace("'", " ").replace('"', " ").split()) for l in _PROMPT.findall(transcript)]
-    if not any(words[0] in l for l in lines):
-        return False
     typed = set().union(*lines) if lines else set()
-    return all(w in typed for w in words[1:])
-    for line in _PROMPT.findall(transcript):
-        typed = set(line.replace("'", " ").replace('"', " ").split())
-        if all(w in typed for w in words):
-            return True
-    return False
+    # The step's own program, unless the command opens with shell plumbing
+    # (`IV=$(head ...)`): then any tool will do.
+    first = cmd.split()[0].strip("'\"")
+    prog, args = (words[0], words[1:]) if first == words[0] else (None, words)
+    if not args:
+        return bool(prog) and any(t == prog or t.endswith("/" + prog) for t in typed)
+    # The files and targets are what matter; the tool used on them is the
+    # learner's choice (`less a`, `vim a`, `dd if=a` all read a).
+    return all(any(w in t for t in typed) for w in args)
 
 
 def _implied_check(cmd: str | None) -> dict | None:
+    """What ticks a step that only gives a command: the output of any tool in
+    it, or the learner having run it their own way. None (a manual step) when
+    there is nothing in the command a learner would recognisably type."""
     if not cmd:
         return None
-    for rx, out in _CMD_OUTPUT:
-        if rx.search(cmd):
-            return {"type": "terminal", "output": out}
-    return {"type": "ran", "cmd": cmd}
+    outputs = [out for rx, out in _CMD_OUTPUT if rx.search(cmd)]
+    if not outputs and not _cmd_words(cmd):
+        return None
+    return {"type": "cmd", "cmd": cmd, "outputs": outputs}
 
 
 def evaluate(
@@ -274,19 +292,32 @@ def evaluate(
             if kind == "proxy":
                 if flows is None:
                     flows = lab_bridge.all_flows()
-                learner_made = bool(chk.get("source") or chk.get("held") or chk.get("edited"))
+                # The learner opened it, or made it themselves (repeater,
+                # intercept hold, an edit).
                 done = any(
-                    _flow_matches(chk, f, since) and (learner_made or int(f.get("id", -1)) in (viewed or set()))
+                    _flow_matches(chk, f, since)
+                    and (
+                        f.get("source") == "repeater"
+                        or f.get("held")
+                        or f.get("edited")
+                        or int(f.get("id", -1)) in (viewed or set())
+                    )
                     for f in flows
                 )
             elif kind == "foreground" and probe:
-                done = touched and probe.get("foreground") == chk.get("package")
+                # Used the screen, or started / addressed the app from the terminal.
+                pkg = str(chk.get("package") or "")
+                typed = " ".join(_PROMPT.findall(term())) if not touched else ""
+                done = probe.get("foreground") == pkg and (
+                    touched or pkg in typed or bool(re.search(r"\bam start\b|\bmonkey\b", typed))
+                )
             elif kind == "frida":
-                done = bool(re.search(r"PID\s+Name", term()))
+                done = bool(re.search(r"PID\s+Name|" + _FRIDA_RAN, term()))
             elif kind == "solved":
                 done = solved
-            elif kind == "ran":
-                done = ran(str(chk.get("cmd") or ""), term())
+            elif kind == "cmd":
+                text = term()
+                done = any(_rx(o, text) for o in chk.get("outputs") or []) or ran(str(chk.get("cmd") or ""), text)
             elif kind == "terminal":
                 # output: regex over what the terminal printed (commands echo too).
                 # answer: the learner's own seeded answer appeared, i.e. they
@@ -294,8 +325,10 @@ def evaluate(
                 text = term()
                 done = bool(text) and (chk.get("output") is None or _rx(chk["output"], text))
                 if chk.get("answer"):
+                    # Decoded in the terminal, or anywhere else: a pass in this
+                    # session means they had it.
                     a = ans()
-                    done = done and bool(a) and a in text
+                    done = solved or (done and bool(a) and a in text)
 
         out.append(
             {

@@ -159,3 +159,26 @@ def test_a_step_command_can_be_run_piece_by_piece():
     assert not lab_steps.ran(cmd, "~/031 $ cat decompiled/BuildConfig.java\n")
     inside = "~ $ adb shell\nemu64a:/ # ls -la /sdcard/Download/\n"
     assert lab_steps.ran("adb shell ls -la /sdcard/Download/", inside)
+
+
+def test_steps_tick_however_the_learner_does_the_work():
+    from app.services import lab_steps as L
+
+    # any tool on the same files, any split, from inside adb shell
+    assert L.ran("cat decompiled/A.java params.txt", "~/t $ less decompiled/A.java\n~/t $ vim params.txt\n")
+    assert L.ran("IV=$(head -c16 blob.bin | xxd -p)", "~/t $ dd if=blob.bin of=iv bs=16 count=1\n")
+    assert not L.ran("cat decompiled/A.java params.txt", "~/t $ ls\n")
+    # a command with nothing recognisable is a manual step
+    assert L._implied_check('KEY=$(python3 -c "print(1)") && echo "$KEY"') is None
+    # frida: straight to a script counts as frida seeing the device
+    step = [{"title": "f", "check": {"type": "frida"}}]
+    out = "~ $ frida -U -f org.x -l hook.js\nSpawned `org.x`. Resuming main thread!\n"
+    assert L.evaluate(step, 0, False, None, terminal=lambda: out)[0]["done"]
+    # foreground: started from the terminal instead of tapping
+    fg = [{"title": "f", "check": {"type": "foreground", "package": "org.x"}}]
+    assert L.evaluate(fg, 0, False, {"foreground": "org.x"}, terminal=lambda: "~ $ adb shell am start -n org.x/.A\n")[0]["done"]
+    assert not L.evaluate(fg, 0, False, {"foreground": "org.x"}, terminal=lambda: "")[0]["done"]
+    # an answer found outside the terminal counts once the lab is solved
+    ans = [{"title": "a", "check": {"type": "terminal", "answer": True}}]
+    assert L.evaluate(ans, 0, True, None, terminal=lambda: "", answer=lambda: "X")[0]["done"]
+    assert not L.evaluate(ans, 0, False, None, terminal=lambda: "", answer=lambda: "X")[0]["done"]
