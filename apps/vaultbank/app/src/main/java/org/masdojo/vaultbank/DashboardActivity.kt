@@ -4,23 +4,11 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
-import android.widget.Button
+import android.view.ViewGroup
 import android.widget.LinearLayout
-import android.widget.TextView
+import android.widget.ScrollView
 import androidx.appcompat.app.AppCompatActivity
 
-/**
- * Account dashboard.
- *
- * Vulnerabilities:
- *  - MASVS-RESILIENCE-1 (task 07/012): the "premium" ledger is gated by a
- *    single client-side boolean, isPremiumUser(). Flip it (Frida hook or a
- *    smali patch) and the premium flag is revealed.
- *  - MASVS-RESILIENCE-1 (task 06): computeReward() returns a flag at runtime
- *    that never renders in the UI unless you hook it and read the return value.
- *  - MASVS-RESILIENCE-1/2 (task 08/091): the transfer feature is behind a
- *    root/anti-frida check; defeat the detector to unlock VAULT_FLAG.
- */
 class DashboardActivity : AppCompatActivity() {
 
     private val tag = "VaultBank"
@@ -28,68 +16,83 @@ class DashboardActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val status = TextView(this).apply { textSize = 13f }
-        val premiumBtn = Button(this).apply { text = "Open premium ledger" }
-        val transferBtn = Button(this).apply { text = "Transfer funds" }
-        val webBtn = Button(this).apply { text = "Support chat" }
+        val root = BankUi.column(this, 24).apply { setBackgroundColor(BankUi.SURFACE) }
+        root.addView(BankUi.label(this, "Your accounts"))
+        root.addView(BankUi.spaced(BankUi.title(this, "Good morning", 30f), 6))
+        root.addView(BankUi.spaced(BankUi.body(this, "Your everyday account is ready."), 4, 22))
 
-        val root = LinearLayout(this).apply {
+        val balance = BankUi.panel(this)
+        balance.addView(BankUi.label(this, "Available balance"))
+        balance.addView(BankUi.spaced(BankUi.title(this, "\$4,921.00", 36f), 8))
+        balance.addView(BankUi.body(this, "Everyday account  •  1842"))
+        root.addView(balance)
+
+        root.addView(BankUi.spaced(BankUi.label(this, "Quick actions"), 24, 10))
+        val actions = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(48, 96, 48, 48)
-            addView(TextView(this@DashboardActivity).apply { text = "Dashboard"; textSize = 22f })
-            addView(TextView(this@DashboardActivity).apply {
-                text = "Balance: \$4,921.00"; textSize = 16f
-            })
-            addView(premiumBtn)
-            addView(transferBtn)
-            addView(webBtn)
-            addView(status)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
-        setContentView(root)
+        val transferBtn = BankUi.primaryButton(this, "Transfer funds")
+        val premiumBtn = BankUi.secondaryButton(this, "Open premium ledger")
+        val webBtn = BankUi.secondaryButton(this, "Contact support")
+        val trustBtn = BankUi.secondaryButton(this, "Review device trust")
+        actions.addView(transferBtn)
+        actions.addView(BankUi.spaced(premiumBtn, 10))
+        actions.addView(BankUi.spaced(webBtn, 10))
+        actions.addView(BankUi.spaced(trustBtn, 10))
+        root.addView(actions)
 
-        // A reward is computed but never shown — only a runtime hook sees it.
+        root.addView(BankUi.spaced(BankUi.label(this, "Latest activity"), 28, 10))
+        val activity = BankUi.panel(this)
+        activity.addView(BankUi.title(this, "Coffee House                         -\$8.50", 15f))
+        activity.addView(BankUi.body(this, "Today, card purchase"))
+        activity.addView(BankUi.divider(this))
+        activity.addView(BankUi.title(this, "Salary                              +\$2,800.00", 15f))
+        activity.addView(BankUi.body(this, "Yesterday, incoming payment"))
+        root.addView(activity)
+
+        val status = BankUi.body(this, "", BankUi.NAVY)
+        root.addView(BankUi.spaced(status, 18, 12))
+        setContentView(ScrollView(this).apply { addView(root) })
+
         Log.d(tag, "reward token issued (length=${computeReward().length})")
-
-        // task 14: the premium gate is also checked at startup. The shipped
-        // build logs nothing here (isPremiumUser() is false); a learner who
-        // patches isPremiumUser() to true, rebuilds and re-signs reveals the
-        // premium reward on launch — which is how the patch grader verifies it.
         if (isPremiumUser()) {
             Log.i(tag, "MASDOJO_PREMIUM:${Flags.reveal(BuildConfig.PREMIUM_FLAG)}")
         }
 
         premiumBtn.setOnClickListener {
             if (isPremiumUser()) {
-                status.text = "Premium ledger unlocked.\n${Flags.reveal(BuildConfig.PREMIUM_FLAG)}"
+                status.setTextColor(BankUi.TEAL)
+                status.text = "Premium ledger unlocked\n${Flags.reveal(BuildConfig.PREMIUM_FLAG)}"
                 Log.i(tag, "MASDOJO_PREMIUM:${Flags.reveal(BuildConfig.PREMIUM_FLAG)}")
             } else {
-                status.text = "Premium membership required."
+                status.setTextColor(BankUi.DANGER)
+                status.text = "Premium membership is required for this ledger."
             }
         }
 
         transferBtn.setOnClickListener {
-            // Client-side root/anti-instrumentation gate (task 08/091).
             if (RootDetector.isCompromised()) {
-                status.text = "Transfers disabled on a compromised device."
+                status.setTextColor(BankUi.DANGER)
+                status.text = "Transfers are unavailable because this device did not pass the trust check."
                 Log.w(tag, "MASDOJO_DENIED: compromised device")
             } else {
-                status.text = "Transfer authorised.\n${Flags.reveal(BuildConfig.VAULT_FLAG)}"
+                status.setTextColor(BankUi.TEAL)
+                status.text = "Transfer authorized\n${Flags.reveal(BuildConfig.VAULT_FLAG)}"
                 Log.i(tag, "MASDOJO_UNLOCK:${Flags.reveal(BuildConfig.VAULT_FLAG)}")
             }
         }
 
-        webBtn.setOnClickListener {
-            startActivity(Intent(this, WebViewActivity::class.java))
+        webBtn.setOnClickListener { startActivity(Intent(this, WebViewActivity::class.java)) }
+        trustBtn.setOnClickListener {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("vaultbank://rasplab")))
         }
     }
 
-    /** VULNERABILITY (task 07): the entire premium gate is this boolean. */
     private fun isPremiumUser(): Boolean = false
 
-    /** VULNERABILITY (task 06): flag computed at runtime, never rendered. */
     private fun computeReward(): String = Flags.reveal(BuildConfig.REWARD_FLAG)
 
-    /** Deep link into the exported admin console (task 20). */
     @Suppress("unused")
     fun openAdminViaDeepLink() {
         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("vaultbank://admin")))

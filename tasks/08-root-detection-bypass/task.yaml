@@ -8,18 +8,16 @@ masvs: ["MASVS-RESILIENCE-1"]
 mastg_refs: ["MASTG-TECH-0144"]  
 difficulty: 4
 objective: >
-  The VaultGuard app refuses to reveal its premium vault on a rooted device - and
-  it considers the emulator rooted. Write a Frida script that defeats the root
-  check so the gated feature unlocks. You don't download VaultGuard - submit your
-  Frida script and the runner installs VaultGuard, launches it, and injects your
-  script at startup, then verifies the vault was unlocked. (This is a separate app
-  from the MASDojo.apk practice target.)
+  VaultBank refuses to authorize transfers on a rooted device, and the training
+  emulator triggers its protection. Write a Frida script that defeats the root
+  verdict so the gated transfer path unlocks. The runner installs VaultBank,
+  launches it, injects your script at startup, and verifies the bypass live.
 success_type: "frida_assert"
 submission_schema:
   script: "string"   # a Frida JavaScript payload
 time_estimate_min: 35
 is_reference: true
 grader_status: "implemented"
-app_package: "org.masdojo.vaultguard"
-launch_activity: ".MainActivity"
+app_package: "org.masdojo.vaultbank"
+launch_activity: ".DashboardActivity"
 interaction_wait_sec: 8

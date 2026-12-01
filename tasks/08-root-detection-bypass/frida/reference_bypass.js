@@ -1,11 +1,9 @@
-// Reference solution — NOT shown to the learner.
-// Defeats VaultGuard's root detection by forcing RootChecker.isDeviceRooted()
-// to return false. Hooking at the boolean choke-point is more robust than
-// hiding every individual indicator (su binary, test-keys, etc.).
+// Reference solution. Not shown to the learner.
+// Forces VaultBank's root verdict to report a clean device.
 Java.perform(function () {
-    var RootChecker = Java.use("org.masdojo.vaultguard.RootChecker");
-    RootChecker.isDeviceRooted.implementation = function () {
-        send("hook fired: isDeviceRooted forced to false");
+    var RootDetector = Java.use("org.masdojo.vaultbank.RootDetector");
+    RootDetector.isCompromised.implementation = function () {
+        send("hook fired: isCompromised forced to false");
         return false;
     };
 });

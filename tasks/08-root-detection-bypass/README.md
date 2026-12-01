@@ -1,28 +1,22 @@
-# 009 - Root Detection Bypass  ⭐ reference task
+# 08 - Root Detection Bypass
 
-**Grader type:** `frida_assert` · **MASVS:** MASVS-RESILIENCE-1
+**Grader type:** `frida_assert` | **MASVS:** MASVS-RESILIENCE-1
 
 ## The vulnerability
-`apps/vaultguard` gates its "premium vault" behind a client-side root check
-(`RootChecker.isDeviceRooted()`). On the emulator the check returns `true`
-(it detects test-keys / the emulator fingerprint), so the vault stays locked and
-the app logs `VaultGuard: MASDOJO_DENIED`. The check is a single boolean
-choke-point that an attacker can flip at runtime.
+
+VaultBank gates a protected path behind `RootDetector.isCompromised()`. The training emulator triggers the check, so the baseline stays locked and logs `MASDOJO_DENIED`. The final verdict is one local boolean that can be replaced at runtime.
 
 ## How the grader proves it
-1. The runner clears logcat and spawns the app with the learner's Frida script
-   injected at startup.
-2. VaultGuard logs `MASDOJO_UNLOCK:<flag>` **only** when `isDeviceRooted()`
-   returns false. Because the emulator is "rooted", that marker can only appear
-   if the learner's hook flipped the return value.
-3. `grader/grade.py` reads logcat and asserts the unlock marker is present (and
-   the denied marker is not), then verifies the revealed flag.
 
-The reference hook lives in `frida/reference_bypass.js` (never shown to the
-learner).
+1. The runner starts VaultBank without a hook and confirms the rooted emulator is denied.
+2. It starts VaultBank with the learner's hook and opens `vaultbank://rasplab`.
+3. It requires the denied marker to disappear and `MASDOJO_UNLOCK:<flag>` to appear.
+
+The locked-to-unlocked delta attributes the bypass to the submitted script. The reference hook is stored in `frida/reference_bypass.js` and is not shown to learners.
 
 ## Rebuilding the target
+
 ```bash
-infra/build-apps.sh vaultguard
-# produces tasks/08-root-detection-bypass/app/target.apk
+infra/build-apps.sh vaultbank
+# copies VaultBank into tasks/08-root-detection-bypass/app/target.apk
 ```

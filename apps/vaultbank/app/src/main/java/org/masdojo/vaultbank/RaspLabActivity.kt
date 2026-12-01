@@ -4,24 +4,8 @@ import android.os.Bundle
 import android.util.Log
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 
-/**
- * The RASP practice surface: three independent runtime self-protection gates,
- * each guarding its own reward.
- *
- * VULNERABILITY (MASVS-RESILIENCE, tasks 09 / 11 / 13): every gate is a single
- * in-process boolean, so each is defeated by hooking its one decision method:
- *  - AntiTamper.isInstrumented()          (task 10)
- *  - EmulatorDetector.isEmulator()        (task 09)
- *  - DebugDetector.isBeingTraced()        (task 11)
- *  - PlayIntegrityStub.attestationPassed()(task 13)
- *
- * On the training emulator every gate denies by design; the learner's Frida hook
- * flips the guarded method so the matching reward is revealed. Each gate logs a
- * distinct MASDOJO_* marker so a live grader can attribute the unlock.
- */
 class RaspLabActivity : AppCompatActivity() {
 
     private val tag = "VaultBank"
@@ -29,74 +13,48 @@ class RaspLabActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val lines = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(48, 96, 48, 48)
-            addView(TextView(this@RaspLabActivity).apply { text = "VaultBank — RASP Lab"; textSize = 22f })
-        }
+        val lines = BankUi.column(this, 24).apply { setBackgroundColor(BankUi.SURFACE) }
+        lines.addView(BankUi.label(this, "Security center"))
+        lines.addView(BankUi.spaced(BankUi.title(this, "Device trust", 30f), 6))
+        lines.addView(BankUi.spaced(BankUi.body(this, "Review the controls VaultBank uses before allowing sensitive actions."), 6, 22))
         setContentView(ScrollView(this).apply { addView(lines) })
 
-        gate(
-            lines, "Anti-instrumentation (anti-Frida) gate",
-            clean = !AntiTamper.isInstrumented(),
-            reason = "MASDOJO_DENIED_TAMPER: instrumentation toolkit detected",
-            unlock = "MASDOJO_UNLOCK_TAMPER", flag = Flags.reveal(BuildConfig.TAMPER_FLAG),
-        )
-        gate(
-            lines, "Emulator / sandbox gate",
-            clean = !EmulatorDetector.isEmulator(),
-            reason = "MASDOJO_DENIED_EMU: emulator/sandbox detected",
-            unlock = "MASDOJO_UNLOCK_EMU", flag = Flags.reveal(BuildConfig.EMU_FLAG),
-        )
-        gate(
-            lines, "Anti-debug (TracerPid) gate",
-            clean = !DebugDetector.isBeingTraced(),
-            reason = "MASDOJO_DENIED_DBG: tracer attached (TracerPid != 0)",
-            unlock = "MASDOJO_UNLOCK_DBG", flag = Flags.reveal(BuildConfig.DEBUG_FLAG),
-        )
-        gate(
-            lines, "Play-Integrity attestation gate",
-            clean = PlayIntegrityStub.attestationPassed(),
-            reason = "MASDOJO_DENIED_ATT: attestation verdict failed",
-            unlock = "MASDOJO_UNLOCK_ATT", flag = Flags.reveal(BuildConfig.ATTEST_FLAG),
-        )
-        gate(
-            lines, "Premium feature gate",
-            clean = FeatureGate.isUnlocked(),
-            reason = "MASDOJO_DENIED_FEATURE: premium feature locked (client-side gate)",
-            unlock = "MASDOJO_UNLOCK_FEATURE", flag = Flags.reveal(BuildConfig.FEATURE_FLAG),
-        )
-        gate(
-            lines, "Certificate-pinning gate",
-            clean = ApiConfig.pinnedConnectionTrusted(this),
-            reason = "MASDOJO_DENIED_PIN: certificate pin rejected the connection",
-            unlock = "MASDOJO_UNLOCK_PIN", flag = Flags.reveal(BuildConfig.PIN_FLAG),
-        )
-        gate(
-            lines, "App-integrity (signature) gate",
-            clean = IntegrityChecker.isValidSignature(this),
-            reason = "MASDOJO_DENIED_INTEGRITY: signature mismatch (tampered/unsigned build)",
-            unlock = "MASDOJO_UNLOCK_INTEGRITY", flag = Flags.reveal(BuildConfig.INTEGRITY_FLAG),
-        )
-        // A live call to the pinned vault API, so the pin's effect shows in the
-        // proxy: dropped TLS while it holds, a readable request once it doesn't.
-        val vault = TextView(this).apply { textSize = 14f; text = "Vault API (pinned HTTPS): connecting…" }
-        lines.addView(vault)
+        gate(lines, "Root protection", !RootDetector.isCompromised(),
+            "MASDOJO_DENIED: rooted or compromised device detected", "MASDOJO_UNLOCK", Flags.reveal(BuildConfig.VAULT_FLAG))
+        gate(lines, "Instrumentation protection", !AntiTamper.isInstrumented(),
+            "MASDOJO_DENIED_TAMPER: instrumentation toolkit detected", "MASDOJO_UNLOCK_TAMPER", Flags.reveal(BuildConfig.TAMPER_FLAG))
+        gate(lines, "Emulator protection", !EmulatorDetector.isEmulator(),
+            "MASDOJO_DENIED_EMU: emulator/sandbox detected", "MASDOJO_UNLOCK_EMU", Flags.reveal(BuildConfig.EMU_FLAG))
+        gate(lines, "Debugger protection", !DebugDetector.isBeingTraced(),
+            "MASDOJO_DENIED_DBG: tracer attached (TracerPid != 0)", "MASDOJO_UNLOCK_DBG", Flags.reveal(BuildConfig.DEBUG_FLAG))
+        gate(lines, "Device attestation", PlayIntegrityStub.attestationPassed(),
+            "MASDOJO_DENIED_ATT: attestation verdict failed", "MASDOJO_UNLOCK_ATT", Flags.reveal(BuildConfig.ATTEST_FLAG))
+        gate(lines, "Premium entitlement", FeatureGate.isUnlocked(),
+            "MASDOJO_DENIED_FEATURE: premium feature locked (client-side gate)", "MASDOJO_UNLOCK_FEATURE", Flags.reveal(BuildConfig.FEATURE_FLAG))
+        gate(lines, "Certificate trust", ApiConfig.pinnedConnectionTrusted(this),
+            "MASDOJO_DENIED_PIN: certificate pin rejected the connection", "MASDOJO_UNLOCK_PIN", Flags.reveal(BuildConfig.PIN_FLAG))
+        gate(lines, "App integrity", IntegrityChecker.isValidSignature(this),
+            "MASDOJO_DENIED_INTEGRITY: signature mismatch (tampered/unsigned build)", "MASDOJO_UNLOCK_INTEGRITY", Flags.reveal(BuildConfig.INTEGRITY_FLAG))
+
+        val vault = BankUi.body(this, "Connecting to the protected vault service", BankUi.BLUE)
+        lines.addView(BankUi.spaced(vault, 18, 16))
         Thread {
             val result = ApiConfig.pinnedVaultCall()
-            runOnUiThread { vault.text = "Vault API (pinned HTTPS): $result" }
+            runOnUiThread { vault.text = "Vault service: $result" }
         }.start()
     }
 
     private fun gate(root: LinearLayout, title: String, clean: Boolean, reason: String, unlock: String, flag: String) {
-        val tv = TextView(this).apply { textSize = 14f }
+        val panel = BankUi.panel(this)
+        panel.addView(BankUi.title(this, title, 17f))
         if (clean) {
             Log.i(tag, "$unlock:$flag")
-            tv.text = "$title: UNLOCKED\n$flag"
+            panel.addView(BankUi.spaced(BankUi.body(this, "Verified", BankUi.TEAL), 6))
+            panel.addView(BankUi.spaced(BankUi.body(this, flag, BankUi.INK), 8))
         } else {
             Log.w(tag, reason)
-            tv.text = "$title: locked"
+            panel.addView(BankUi.spaced(BankUi.body(this, "Action required", BankUi.DANGER), 6))
         }
-        root.addView(tv)
+        root.addView(BankUi.spaced(panel, 10))
     }
 }

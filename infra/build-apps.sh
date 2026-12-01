@@ -14,9 +14,7 @@ APPS_DIR="${REPO_ROOT}/apps"
 
 # app name -> destination task package (relative to repo root)
 declare -A TASK_FOR=(
-  [securenotes]="tasks/03-find-hardcoded-secret"
   [pulse]="tasks/26-intercept-api-call"
-  [vaultguard]="tasks/08-root-detection-bypass"
   # vaultbank is the all-in-one target; it isn't tied to a single task, so it is
   # handled specially below and published as apps/vaultbank/MASDojo.apk.
   [vaultbank]="apps/vaultbank"
@@ -57,9 +55,10 @@ build_one() {
     # RaspLabActivity): copy it in as each one's target.apk so the runner
     # installs it and grades behaviorally (baseline-locked -> hook -> unlock).
     # *.apk is gitignored, so this is how those targets are (re)produced.
-    for t in 10-anti-frida-anti-debug 09-emulator-detection-bypass \
-             11-anti-debug-tracerpid 13-play-integrity-bypass \
-             07-flip-boolean-gate 24-bypass-ssl-pinning 12-defeat-integrity-check; do
+    for t in 08-root-detection-bypass 10-anti-frida-anti-debug \
+             09-emulator-detection-bypass 11-anti-debug-tracerpid \
+             13-play-integrity-bypass 07-flip-boolean-gate \
+             24-bypass-ssl-pinning 12-defeat-integrity-check; do
       if [[ -d "${REPO_ROOT}/tasks/${t}" ]]; then
         mkdir -p "${REPO_ROOT}/tasks/${t}/app"
         cp "${apk}" "${REPO_ROOT}/tasks/${t}/app/target.apk"

@@ -17,7 +17,7 @@ curl -fsS -X POST "$API/auth/register" -H 'Content-Type: application/json' \
 TOK="$(curl -fsS -X POST "$API/auth/login" -H 'Content-Type: application/json' \
   -d "{\"email\":\"$EMAIL\",\"password\":\"$PASS\"}" | jq_get "['access_token']")"
 
-FRIDA_BYPASS='Java.perform(function(){Java.use("org.masdojo.vaultguard.RootChecker").isDeviceRooted.implementation=function(){return false;};});'
+FRIDA_BYPASS='Java.perform(function(){Java.use("org.masdojo.vaultbank.RootDetector").isCompromised.implementation=function(){return false;};});'
 
 # task_id | payload json | expected status
 submit_and_wait() {

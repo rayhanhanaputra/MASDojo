@@ -1,47 +1,48 @@
 briefing: >
-  VaultGuard, the bank's in-house protection SDK, runs here in its own demo app.
-  It decides your rooted test phone is compromised and keeps its vault locked.
-  Show that a root check running on a device you control can't decide what that
-  device is.
+  VaultBank refuses to authorize sensitive actions on your rooted test phone. Show
+  that a root verdict computed inside an app cannot be trusted on a device the
+  tester controls.
 steps:
-  - title: See the vault locked
+  - title: See the protection block access
     body: >
-      VaultGuard is open on the phone. Its vault is locked.
+      Open VaultBank's device trust screen. Root protection reports the training
+      phone as compromised and keeps the protected path locked.
     tool: device
-    check: {type: foreground, package: org.masdojo.vaultguard}
+    check: {type: foreground, package: org.masdojo.vaultbank}
   - title: Read the verdict in the log
     body: >
-      VaultGuard logs why it locked the vault.
+      VaultBank records why the protected path stayed locked.
     tool: terminal
-    cmd: "adb logcat -d -s VaultGuard"
+    cmd: "adb logcat -d -s VaultBank | grep MASDOJO_DENIED"
     check: {type: terminal, output: 'MASDOJO_DENIED'}
-  - title: Check what it would see
+  - title: Confirm the device is rooted
     body: >
-      You are root on this phone, which is exactly what VaultGuard looks for.
+      Check the device identity and root binary. These are signals the app uses in
+      its local verdict.
     tool: terminal
     cmd: "adb shell which su; adb shell id"
     check: {type: terminal, output: 'uid=0\(root\)'}
   - title: Read the root check
     body: >
-      Pull VaultGuard, decompile it, and read `RootChecker`. List the signals it
-      checks; the verdict comes back from `isDeviceRooted()`.
+      Pull VaultBank, decompile it, and inspect RootDetector. The final decision is
+      returned by isCompromised().
     tool: terminal
-    cmd: "adb pull $(adb shell pm path org.masdojo.vaultguard | head -1 | cut -d: -f2) app.apk && jadx -d src app.apk && cat src/sources/org/masdojo/vaultguard/RootChecker.java"
-    check: {type: terminal, output: '\bisDeviceRooted\s*\('}
-  - title: Hook it and launch VaultGuard
+    cmd: "adb pull $(adb shell pm path org.masdojo.vaultbank | head -1 | cut -d: -f2) app.apk && jadx -d src app.apk && cat src/sources/org/masdojo/vaultbank/RootDetector.java"
+    check: {type: terminal, output: '\bisCompromised\s*\('}
+  - title: Hook the verdict and launch VaultBank
     body: >
-      Write your hook in **Files** and spawn VaultGuard with it. The check runs
-      at startup, so spawn, don't attach.
+      Write the hook in Files and spawn VaultBank with it. The grader opens the
+      device trust screen after the hook is active.
     tool: files
-    cmd: "frida -U -f org.masdojo.vaultguard -l script.js"
+    cmd: "frida -U -f org.masdojo.vaultbank -l script.js"
   - title: Confirm the unlock
     body: >
-      The vault opens on the phone, and the log agrees.
+      The root protection row unlocks and the log contains the success marker.
     tool: terminal
-    cmd: "adb logcat -d -s VaultGuard | grep UNLOCK"
+    cmd: "adb logcat -d -s VaultBank | grep 'MASDOJO_UNLOCK:'"
     check: {type: terminal, output: 'MASDOJO_UNLOCK:'}
   - title: Submit your hook
     body: >
-      Pick your hook file under Submit and press Submit; the grader reads it from your workspace. The grader installs VaultGuard, runs
-      it without your hook (locked), then with it (unlocked).
+      Pick the hook file under Submit. The grader runs VaultBank without your hook,
+      then repeats with it and compares the behavior.
     check: {type: solved}

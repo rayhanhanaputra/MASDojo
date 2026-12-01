@@ -122,8 +122,8 @@ def test_task005_network_pass_and_fail():
 _NOOP = "Java.perform(function(){});"
 _HOOK = (
     'Java.perform(function(){'
-    'var C=Java.use("org.masdojo.vaultguard.RootChecker");'
-    'C.isDeviceRooted.implementation=function(){ return false; };});'
+    'var C=Java.use("org.masdojo.vaultbank.RootDetector");'
+    'C.isCompromised.implementation=function(){ return false; };});'
 )
 
 
@@ -156,6 +156,9 @@ class _FakeEmu:
     def clear_logcat(self):
         pass
 
+    def shell(self, _command):  # noqa: ANN001
+        return ""
+
     def logcat_dump(self, since=None):  # noqa: ANN001
         return self.baseline_log if self._last_was_noop else self.hooked_log
 
@@ -181,8 +184,8 @@ def test_task009_behavioral_pass():
     # Locked at baseline, unlocked after the hook -> attributable pass.
     ok = _grade009(
         {"script": _HOOK},
-        baseline_log="W VaultGuard: MASDOJO_DENIED: rooted device detected\n",
-        hooked_log=f"I VaultGuard: MASDOJO_UNLOCK:{flag}\n",
+        baseline_log="W VaultBank: MASDOJO_DENIED: rooted device detected\n",
+        hooked_log=f"I VaultBank: MASDOJO_UNLOCK:{flag}\n",
     )
     assert ok.passed is True
     # The verdict ships a structured evidence bundle (baseline log, hooked log,
@@ -194,7 +197,7 @@ def test_task009_behavioral_pass():
 
 
 def test_task009_hook_did_not_bypass_fails():
-    denied = "W VaultGuard: MASDOJO_DENIED: rooted device detected\n"
+    denied = "W VaultBank: MASDOJO_DENIED: rooted device detected\n"
     bad = _grade009({"script": _HOOK}, baseline_log=denied, hooked_log=denied)
     assert bad.passed is False
 
@@ -204,7 +207,7 @@ def test_task009_non_gating_environment_cannot_false_pass():
     can't be attributed to the learner's hook, so it must FAIL even though the
     unlock marker is present in the hooked run."""
     flag = "FLAG{r00t_ch3ck_bypass3d}"
-    already_unlocked = f"I VaultGuard: MASDOJO_UNLOCK:{flag}\n"
+    already_unlocked = f"I VaultBank: MASDOJO_UNLOCK:{flag}\n"
     bad = _grade009(
         {"script": _HOOK},
         baseline_log=already_unlocked,  # app never gated

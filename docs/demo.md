@@ -32,28 +32,23 @@ Confirm the runner booted the AVD and saved its clean snapshot (runner logs:
    prerequisite DAG: most tasks are locked; module 0 is the entry point. Note the
    recommended-next card.
 
-2. **Static (`001` ⭐ Find the Hardcoded API Secret).** In a terminal:
-   ```bash
-   jadx -d /tmp/sn tasks/03-find-hardcoded-secret/app/target.apk
-   grep -rn "msd_live_sk_" /tmp/sn
-   ```
-   Paste the recovered key into the task's submit box → **PASS**, with the two
-   checks (matches the secret / genuinely embedded in the APK). Show the score
-   reflecting that no hints were used.
+2. **Static (03 Find the Hardcoded API Secret).** In a terminal, decompile the
+   learner-specific `MASDojo-yours.apk`, recover its API key, and submit it. Show
+   the exact-match check and explain that another learner's key cannot pass.
 
-3. **Frida (`009` ⭐ Root Detection Bypass).** Paste the bypass script:
+3. **Frida (08 Root Detection Bypass).** Use the workspace Files pane to create:
    ```js
    Java.perform(function () {
-     Java.use("org.masdojo.vaultguard.RootChecker")
-         .isDeviceRooted.implementation = function () { return false; };
+     Java.use("org.masdojo.vaultbank.RootDetector")
+         .isCompromised.implementation = function () { return false; };
    });
    ```
-   Submit → the runner spawns the app with the hook injected → **PASS**: the vault
-   unlocked and logged the flag. Emphasise this ran on a real device.
+   Submit the file. The runner verifies VaultBank is locked at baseline and
+   unlocked after the hook on the real device.
 
-4. **Network (`005` ⭐ Intercept & Capture the API Call).** Submit the device
-   token captured from the telemetry request → the runner proxies the emulator
-   through mitmproxy, triggers the app, and confirms the captured value → **PASS**.
+4. **Network (26 Intercept and Capture the API Call).** Submit the device token
+   captured from Pulse telemetry. The runner proxies the emulator, triggers the
+   companion app, and confirms the captured value.
 
 5. **AI mentor (BYOK).** Open **Settings**, paste an Anthropic/OpenAI key (Test &
    Save → masked, encrypted at rest). Back in a task, hit **✦ AI hint** to show the

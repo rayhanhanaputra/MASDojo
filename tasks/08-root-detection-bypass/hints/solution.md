@@ -4,26 +4,13 @@ Submit this Frida script:
 
 ```js
 Java.perform(function () {
-    var RootChecker = Java.use("org.masdojo.vaultguard.RootChecker");
-    RootChecker.isDeviceRooted.implementation = function () {
+    var RootDetector = Java.use("org.masdojo.vaultbank.RootDetector");
+    RootDetector.isCompromised.implementation = function () {
         return false;
     };
 });
 ```
 
-The runner spawns `org.masdojo.vaultguard` with your script injected before any
-app code runs. `MainActivity` calls `RootChecker.isDeviceRooted()` on startup;
-your override forces it to `false`, so the app skips the "rooted device" branch,
-unlocks the premium vault, and logs:
+The runner starts `org.masdojo.vaultbank`, opens its device trust screen, and compares two runs. The baseline logs `MASDOJO_DENIED` on the rooted emulator. With the hook active, the same path logs `MASDOJO_UNLOCK:FLAG{r00t_ch3ck_bypass3d}`.
 
-```
-VaultGuard: MASDOJO_UNLOCK:FLAG{r00t_ch3ck_bypass3d}
-```
-
-The grader sees that marker in logcat and passes the task.
-
-**Why this is a finding.** Per MASVS-RESILIENCE-1, client-side root detection is
-a speed bump, not a security control: an attacker who controls the device can
-rewrite the verdict at runtime. Defenses must assume the check can be bypassed -
-combine multiple signals, attest server-side, and never gate genuinely sensitive
-operations on a client-only boolean.
+The finding is that a local root verdict is a resilience signal, not an authorization control. A tester who controls the device can replace the decision at runtime. Sensitive server operations must not depend on this client-side boolean.
