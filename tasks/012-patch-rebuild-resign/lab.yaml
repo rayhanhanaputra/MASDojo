@@ -1,0 +1,52 @@
+briefing: >
+  Hooks disappear when the app restarts. VaultBank's premium ledger is gated by
+  one method that always returns false. Build your own copy of the app where it
+  doesn't, sign it, and make the phone accept it.
+steps:
+  - title: See premium locked
+    body: >
+      On the phone, sign in with anything. The dashboard's premium ledger is
+      locked.
+    tool: device
+    check: {type: foreground, package: org.masdojo.vaultbank}
+  - title: Pull and decode the APK
+    body: >
+      Decode the installed build to smali with apktool.
+    tool: terminal
+    cmd: "adb pull $(adb shell pm path org.masdojo.vaultbank | head -1 | cut -d: -f2) app.apk && apktool d -f app.apk -o vb"
+  - title: Find the gate in smali
+    body: >
+      The gate is `DashboardActivity.isPremiumUser()`. Find its method body in
+      the smali.
+    tool: terminal
+    cmd: "grep -n -A8 'isPremiumUser()Z' vb/smali*/org/masdojo/vaultbank/DashboardActivity.smali"
+    check: {type: terminal, output: '\.method .*isPremiumUser\(\)Z'}
+  - title: Change what it returns
+    body: >
+      Open that smali file in **Files**, change the value the method returns,
+      and save (Ctrl/⌘ S).
+    tool: files
+  - title: Rebuild, align and sign
+    body: >
+      Rebuild with apktool, align, create a key once, and sign. Put the result
+      at `dist/vaultbank-patched.apk`.
+    tool: terminal
+    cmd: "mkdir -p dist && apktool b vb -o dist/unsigned.apk && zipalign -f 4 dist/unsigned.apk dist/aligned.apk && (test -f key.jks || keytool -genkeypair -keystore key.jks -alias lab -keyalg RSA -validity 365 -storepass labpass -keypass labpass -dname CN=lab) && apksigner sign --ks key.jks --ks-pass pass:labpass --out dist/vaultbank-patched.apk dist/aligned.apk"
+  - title: Install your build
+    body: >
+      Your build is signed with a different key, so the original has to go
+      first.
+    tool: terminal
+    cmd: "adb uninstall org.masdojo.vaultbank; adb install dist/vaultbank-patched.apk"
+    check: {type: terminal, output: '^Success|\nSuccess'}
+  - title: Confirm premium unlocks
+    body: >
+      Open your build, sign in, and check the log.
+    tool: terminal
+    cmd: "adb logcat -d | grep MASDOJO_PREMIUM"
+    check: {type: terminal, output: 'MASDOJO_PREMIUM:'}
+  - title: Submit your build
+    body: >
+      Submit `dist/vaultbank-patched.apk` from the lab. The grader installs it
+      and checks premium unlocks at runtime.
+    check: {type: solved}

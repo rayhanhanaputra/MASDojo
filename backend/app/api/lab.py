@@ -240,7 +240,8 @@ def mission_steps(
         # Progress only moves forward within a lab session.
         kept = lab_bridge.keep_done(s.id, {x["title"] for x in steps if x["auto"] and x["done"]})
         for x in steps:
-            x["done"] = x["done"] or (x["auto"] and x["title"] in kept)
+            # A pass in this session means the lab is done, however they got there.
+            x["done"] = x["done"] or solved_now or (x["auto"] and x["title"] in kept)
     return {
         "chapter": chapter_for(task_id),
         "briefing": doc["briefing"],
@@ -293,6 +294,9 @@ def workspace_file(
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     except OverflowError as exc:
         raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "file is larger than 5 MB") from exc
+    # Reading a file in the Files tab is evidence like `cat` in the terminal.
+    if len(data) <= 64 * 1024 and b"\0" not in data[:4096]:
+        lab_bridge.record_terminal(s.id, f"\n~ $ open {path}\n{data.decode('utf-8', 'replace')}\n")
     name = path.rsplit("/", 1)[-1].replace('"', "")
     return Response(
         content=data,

@@ -1,0 +1,39 @@
+briefing: >
+  VaultBank's dashboard computes a reward token when it opens, but never shows
+  it: the log only gives its length. A runtime hook is the only way to read it.
+steps:
+  - title: Open the dashboard
+    body: >
+      On the phone, sign in with any username and password. The dashboard opens.
+    tool: device
+    check: {type: foreground, package: org.masdojo.vaultbank}
+  - title: See what the log admits
+    body: >
+      The dashboard logs that a reward token was issued, and only its length.
+    tool: terminal
+    cmd: "adb logcat -d | grep 'reward token'"
+    check: {type: terminal, output: 'reward token issued \(length='}
+  - title: Find the method that computes it
+    body: >
+      Pull the installed build, decompile it, and read `DashboardActivity`. The
+      token comes back from `computeReward()`.
+    tool: terminal
+    cmd: "adb pull $(adb shell pm path org.masdojo.vaultbank | head -1 | cut -d: -f2) app.apk && jadx -d src app.apk && cat src/sources/org/masdojo/vaultbank/DashboardActivity.java"
+    check: {type: terminal, output: '\bcomputeReward\s*\('}
+  - title: Hook it and open the dashboard again
+    body: >
+      Write your hook in **Files** so it reports what `computeReward()` returns
+      with `send()`. Spawn VaultBank with it and sign in again.
+    tool: files
+    cmd: "frida -U -f org.masdojo.vaultbank -l script.js"
+  - title: Read the value your hook sent
+    body: >
+      frida prints every `send()` as a `message:` line in the terminal. That is
+      the reward.
+    tool: terminal
+    check: {type: terminal, output: "'type': 'send'"}
+  - title: Submit your hook
+    body: >
+      Paste the script into the submit box. The grader runs it on the device and
+      reports what it saw.
+    check: {type: solved}

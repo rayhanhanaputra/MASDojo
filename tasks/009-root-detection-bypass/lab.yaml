@@ -1,0 +1,47 @@
+briefing: >
+  VaultGuard, the bank's in-house protection SDK, runs here in its own demo app.
+  It decides your rooted test phone is compromised and keeps its vault locked.
+  Show that a root check running on a device you control can't decide what that
+  device is.
+steps:
+  - title: See the vault locked
+    body: >
+      VaultGuard is open on the phone. Its vault is locked.
+    tool: device
+    check: {type: foreground, package: org.masdojo.vaultguard}
+  - title: Read the verdict in the log
+    body: >
+      VaultGuard logs why it locked the vault.
+    tool: terminal
+    cmd: "adb logcat -d -s VaultGuard"
+    check: {type: terminal, output: 'MASDOJO_DENIED'}
+  - title: Check what it would see
+    body: >
+      You are root on this phone, which is exactly what VaultGuard looks for.
+    tool: terminal
+    cmd: "adb shell which su; adb shell id"
+    check: {type: terminal, output: 'uid=0\(root\)'}
+  - title: Read the root check
+    body: >
+      Pull VaultGuard, decompile it, and read `RootChecker`. List the signals it
+      checks; the verdict comes back from `isDeviceRooted()`.
+    tool: terminal
+    cmd: "adb pull $(adb shell pm path org.masdojo.vaultguard | head -1 | cut -d: -f2) app.apk && jadx -d src app.apk && cat src/sources/org/masdojo/vaultguard/RootChecker.java"
+    check: {type: terminal, output: '\bisDeviceRooted\s*\('}
+  - title: Hook it and launch VaultGuard
+    body: >
+      Write your hook in **Files** and spawn VaultGuard with it. The check runs
+      at startup, so spawn, don't attach.
+    tool: files
+    cmd: "frida -U -f org.masdojo.vaultguard -l script.js"
+  - title: Confirm the unlock
+    body: >
+      The vault opens on the phone, and the log agrees.
+    tool: terminal
+    cmd: "adb logcat -d -s VaultGuard | grep UNLOCK"
+    check: {type: terminal, output: 'MASDOJO_UNLOCK:'}
+  - title: Submit your hook
+    body: >
+      Paste the script into the submit box. The grader installs VaultGuard, runs
+      it without your hook (locked), then with it (unlocked).
+    check: {type: solved}

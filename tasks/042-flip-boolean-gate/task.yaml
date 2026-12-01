@@ -21,3 +21,4 @@ time_estimate_min: 35
 is_reference: false
 grader_status: implemented
 app_package: "org.masdojo.vaultbank"
+launch_activity: ".RaspLabActivity"

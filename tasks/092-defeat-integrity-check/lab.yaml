@@ -1,0 +1,45 @@
+briefing: >
+  Before unlocking anything VaultBank checks that it was signed with the bank's
+  key. Find out what that check really rests on.
+steps:
+  - title: See the gate locked
+    body: >
+      VaultBank's RASP screen is open on the phone. Find the **App-integrity
+      (signature) gate** line: it says `locked`. If you lose the screen,
+      **Relaunch app** brings it back.
+    tool: device
+    check: {type: foreground, package: org.masdojo.vaultbank}
+  - title: Read why in the system log
+    body: >
+      Every gate logs its verdict. Find the one for this gate and note what it
+      blames.
+    tool: terminal
+    cmd: "adb logcat -d -s VaultBank | grep DENIED_INTEGRITY"
+    check: {type: terminal, output: 'MASDOJO_DENIED_INTEGRITY'}
+  - title: Read the check in the decompiled app
+    body: >
+      Pull the installed build, decompile it, and read `IntegrityChecker`. Find
+      the digest it compares the signing certificate against. Note that the
+      whole verdict comes back from one method, `isValidSignature()`.
+    tool: terminal
+    cmd: "adb pull $(adb shell pm path org.masdojo.vaultbank | head -1 | cut -d: -f2) app.apk && jadx -d src app.apk && cat src/sources/org/masdojo/vaultbank/IntegrityChecker.java"
+    check: {type: terminal, output: '\bisValidSignature\s*\('}
+  - title: Hook it and open the screen again
+    body: >
+      Write your hook in **Files** (frida names autocomplete), spawn VaultBank
+      with it, and while it runs open the RASP screen again: `adb shell am start
+      -n org.masdojo.vaultbank/.RaspLabActivity`.
+    tool: files
+    cmd: "frida -U -f org.masdojo.vaultbank -l script.js"
+  - title: Confirm the unlock
+    body: >
+      On the phone the **App-integrity (signature) gate** line now reads
+      `UNLOCKED` with the reward under it. The log agrees.
+    tool: terminal
+    cmd: "adb logcat -d -s VaultBank | grep UNLOCK_INTEGRITY"
+    check: {type: terminal, output: 'MASDOJO_UNLOCK_INTEGRITY:'}
+  - title: Submit your hook
+    body: >
+      Paste the script into the submit box. The grader runs VaultBank on the
+      device without it (locked), then with it (unlocked).
+    check: {type: solved}

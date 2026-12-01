@@ -1,0 +1,46 @@
+briefing: >
+  VaultBank refuses to unlock on anything that looks like an emulator, and your
+  test phone is one. Show that a check running on a device you control can't
+  decide what that device is.
+steps:
+  - title: See the gate locked
+    body: >
+      VaultBank's RASP screen is open on the phone. Find the **Emulator /
+      sandbox gate** line: it says `locked`. If you lose the screen, **Relaunch
+      app** brings it back.
+    tool: device
+    check: {type: foreground, package: org.masdojo.vaultbank}
+  - title: Read why in the system log
+    body: >
+      Every gate logs its verdict. Find the one for this gate and note what it
+      blames.
+    tool: terminal
+    cmd: "adb logcat -d -s VaultBank | grep DENIED_EMU"
+    check: {type: terminal, output: 'MASDOJO_DENIED_EMU'}
+  - title: Read the check in the decompiled app
+    body: >
+      Pull the installed build, decompile it, and read `EmulatorDetector`. List
+      the signals it looks at (build properties, files, hardware names). Note
+      that the whole verdict comes back from one method, `isEmulator()`.
+    tool: terminal
+    cmd: "adb pull $(adb shell pm path org.masdojo.vaultbank | head -1 | cut -d: -f2) app.apk && jadx -d src app.apk && cat src/sources/org/masdojo/vaultbank/EmulatorDetector.java"
+    check: {type: terminal, output: '\bisEmulator\s*\('}
+  - title: Hook it and open the screen again
+    body: >
+      Write your hook in **Files** (frida names autocomplete), spawn VaultBank
+      with it, and while it runs open the RASP screen again: `adb shell am start
+      -n org.masdojo.vaultbank/.RaspLabActivity`.
+    tool: files
+    cmd: "frida -U -f org.masdojo.vaultbank -l script.js"
+  - title: Confirm the unlock
+    body: >
+      On the phone the **Emulator / sandbox gate** line now reads `UNLOCKED`
+      with the reward under it. The log agrees.
+    tool: terminal
+    cmd: "adb logcat -d -s VaultBank | grep UNLOCK_EMU"
+    check: {type: terminal, output: 'MASDOJO_UNLOCK_EMU:'}
+  - title: Submit your hook
+    body: >
+      Paste the script into the submit box. The grader runs VaultBank on the
+      device without it (locked), then with it (unlocked).
+    check: {type: solved}
