@@ -1,81 +1,46 @@
 package org.masdojo.vaultbank
 
 import android.content.Intent
-import android.graphics.Typeface
 import android.os.Bundle
 import android.text.InputType
 import android.util.Log
-import android.view.Gravity
 import android.view.ViewGroup
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import androidx.appcompat.app.AppCompatActivity
 import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity() {
-
     private val tag = "VaultBank"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val root = BankUi.page(this)
+        root.addView(BankUi.appBar(this, "VaultBank"))
+        root.addView(BankUi.margin(BankUi.text(this, "Welcome back", 30f, BankUi.INK, true), 40))
+        root.addView(BankUi.margin(BankUi.text(this, "Sign in to manage your accounts and payments.", 15f, BankUi.MUTED), 8, 30))
 
-        val page = BankUi.column(this, 24).apply {
-            setBackgroundColor(BankUi.SURFACE)
-            gravity = Gravity.CENTER_HORIZONTAL
-        }
-        val content = BankUi.column(this, 0).apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = BankUi.dp(this@MainActivity, 48)
-            }
-        }
+        val (userGroup, user) = BankUi.field(this, "Customer ID", "Enter your customer ID")
+        val (passGroup, pass) = BankUi.field(this, "Password", "Enter your password")
+        pass.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        root.addView(userGroup)
+        root.addView(BankUi.margin(passGroup, 18))
 
-        content.addView(BankUi.label(this, "Private banking"))
-        content.addView(BankUi.spaced(BankUi.title(this, "VaultBank", 34f), 6))
-        content.addView(BankUi.spaced(BankUi.body(this, "A clear view of your money, with every essential action close at hand."), 8, 28))
+        val signIn = BankUi.primaryButton(this, "Sign in")
+        val status = BankUi.text(this, "", 13f, BankUi.MUTED, true)
+        root.addView(BankUi.margin(signIn, 24))
+        root.addView(BankUi.margin(status, 12))
+        root.addView(LinearLayout(this), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.addView(BankUi.divider(this))
+        root.addView(BankUi.margin(BankUi.text(this, "Security notice", 14f, BankUi.INK, true), 18))
+        root.addView(BankUi.margin(BankUi.text(this, "We will never ask you to share a password or verification code by phone.", 13f, BankUi.MUTED), 6))
 
-        val form = BankUi.panel(this)
-        form.addView(BankUi.title(this, "Sign in", 22f))
-        form.addView(BankUi.spaced(BankUi.body(this, "Use your VaultBank credentials to continue."), 6, 16))
-
-        val user = EditText(this).apply {
-            hint = "Username"
-            textSize = 15f
-            setSingleLine(true)
-            setPadding(BankUi.dp(this@MainActivity, 14), 0, BankUi.dp(this@MainActivity, 14), 0)
-            background = BankUi.background(BankUi.WHITE, BankUi.dp(this@MainActivity, 10), BankUi.LINE)
-            minHeight = BankUi.dp(this@MainActivity, 52)
-        }
-        val pass = EditText(this).apply {
-            hint = "Password"
-            textSize = 15f
-            setSingleLine(true)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setPadding(BankUi.dp(this@MainActivity, 14), 0, BankUi.dp(this@MainActivity, 14), 0)
-            background = BankUi.background(BankUi.WHITE, BankUi.dp(this@MainActivity, 10), BankUi.LINE)
-            minHeight = BankUi.dp(this@MainActivity, 52)
-        }
-        val status = BankUi.body(this, "", BankUi.MUTED).apply { setTypeface(typeface, Typeface.BOLD) }
-        val signIn = BankUi.primaryButton(this, "Continue to accounts")
-
-        form.addView(BankUi.spaced(user, 0, 10))
-        form.addView(BankUi.spaced(pass, 0, 16))
-        form.addView(signIn)
-        form.addView(BankUi.spaced(status, 12))
-        content.addView(form)
-
-        content.addView(BankUi.spaced(BankUi.body(this, "VaultBank will never ask for your password outside this app."), 18))
-        page.addView(content)
-        setContentView(ScrollView(this).apply {
-            isFillViewport = true
-            addView(page)
-        })
+        setContentView(ScrollView(this).apply { isFillViewport = true; addView(root) })
 
         signIn.setOnClickListener {
             val u = user.text.toString().ifBlank { "demo" }
             val p = pass.text.toString().ifBlank { "demo" }
             Log.d(tag, "login attempt username=$u password=$p")
-
             signIn.isEnabled = false
             status.setTextColor(BankUi.BLUE)
             status.text = "Signing in"
@@ -83,8 +48,8 @@ class MainActivity : AppCompatActivity() {
                 val token = ApiConfig.loginCleartext(u, p)
                 SecretsManager.saveSession(this, u, token)
                 runOnUiThread {
-                    status.setTextColor(BankUi.TEAL)
-                    status.text = "Signed in. Opening your accounts."
+                    status.setTextColor(BankUi.GREEN)
+                    status.text = "Signed in"
                     signIn.isEnabled = true
                     startActivity(Intent(this, DashboardActivity::class.java))
                 }

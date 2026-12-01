@@ -1,0 +1,16 @@
+{
+  "name": "MASDojo Mobile App Security Dojo",
+  "short_name": "MASDojo",
+  "description": "Hands-on Android application security training with live grading.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#070b09",
+  "theme_color": "#070b09",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

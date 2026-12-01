@@ -4,93 +4,82 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
-import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import androidx.appcompat.app.AppCompatActivity
 
 class DashboardActivity : AppCompatActivity() {
-
     private val tag = "VaultBank"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val root = BankUi.page(this)
+        root.addView(BankUi.appBar(this, "VaultBank", "AR"))
+        root.addView(BankUi.margin(BankUi.text(this, "Good morning, Alex", 25f, BankUi.INK, true), 28))
 
-        val root = BankUi.column(this, 24).apply { setBackgroundColor(BankUi.SURFACE) }
-        root.addView(BankUi.label(this, "Your accounts"))
-        root.addView(BankUi.spaced(BankUi.title(this, "Good morning", 30f), 6))
-        root.addView(BankUi.spaced(BankUi.body(this, "Your everyday account is ready."), 4, 22))
-
-        val balance = BankUi.panel(this)
-        balance.addView(BankUi.label(this, "Available balance"))
-        balance.addView(BankUi.spaced(BankUi.title(this, "\$4,921.00", 36f), 8))
-        balance.addView(BankUi.body(this, "Everyday account  •  1842"))
-        root.addView(balance)
-
-        root.addView(BankUi.spaced(BankUi.label(this, "Quick actions"), 24, 10))
-        val actions = LinearLayout(this).apply {
+        val accountHeader = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setPadding(BankUi.dp(this@DashboardActivity, 18), BankUi.dp(this@DashboardActivity, 18), BankUi.dp(this@DashboardActivity, 18), BankUi.dp(this@DashboardActivity, 18))
+            background = BankUi.shape(BankUi.NAVY, BankUi.dp(this@DashboardActivity, 8))
+            addView(BankUi.text(this@DashboardActivity, "Everyday account  ••1842", 14f, 0xFFDCE7ED.toInt(), true))
+            addView(BankUi.margin(BankUi.text(this@DashboardActivity, "\$4,921.00", 34f, BankUi.WHITE, true), 16))
+            addView(BankUi.text(this@DashboardActivity, "Available balance", 12f, 0xFFB7CBD6.toInt()))
         }
-        val transferBtn = BankUi.primaryButton(this, "Transfer funds")
-        val premiumBtn = BankUi.secondaryButton(this, "Open premium ledger")
-        val webBtn = BankUi.secondaryButton(this, "Contact support")
-        val trustBtn = BankUi.secondaryButton(this, "Review device trust")
-        actions.addView(transferBtn)
-        actions.addView(BankUi.spaced(premiumBtn, 10))
-        actions.addView(BankUi.spaced(webBtn, 10))
-        actions.addView(BankUi.spaced(trustBtn, 10))
-        root.addView(actions)
+        root.addView(BankUi.margin(accountHeader, 18))
 
-        root.addView(BankUi.spaced(BankUi.label(this, "Latest activity"), 28, 10))
-        val activity = BankUi.panel(this)
-        activity.addView(BankUi.title(this, "Coffee House                         -\$8.50", 15f))
-        activity.addView(BankUi.body(this, "Today, card purchase"))
-        activity.addView(BankUi.divider(this))
-        activity.addView(BankUi.title(this, "Salary                              +\$2,800.00", 15f))
-        activity.addView(BankUi.body(this, "Yesterday, incoming payment"))
-        root.addView(activity)
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val transfer = BankUi.action(this, "Transfer")
+        val premium = BankUi.action(this, "Ledger")
+        val support = BankUi.action(this, "Support")
+        listOf(transfer, premium, support).forEachIndexed { index, button ->
+            actions.addView(button, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                if (index > 0) leftMargin = BankUi.dp(this@DashboardActivity, 8)
+            })
+        }
+        root.addView(BankUi.margin(actions, 14))
+        root.addView(BankUi.margin(BankUi.sectionHeading(this, "Recent activity", "See all"), 30, 4))
+        root.addView(BankUi.transaction(this, "Coffee House", "Today  |  Card purchase", "-\$8.50"))
+        root.addView(BankUi.divider(this))
+        root.addView(BankUi.transaction(this, "Salary", "Yesterday  |  Incoming payment", "+\$2,800.00", true))
+        root.addView(BankUi.divider(this))
+        root.addView(BankUi.transaction(this, "City Transport", "Friday  |  Card purchase", "-\$24.00"))
 
-        val status = BankUi.body(this, "", BankUi.NAVY)
-        root.addView(BankUi.spaced(status, 18, 12))
+        val status = BankUi.text(this, "", 13f, BankUi.NAVY, true)
+        root.addView(BankUi.margin(status, 16))
+        val security = BankUi.action(this, "Review device security")
+        root.addView(BankUi.margin(security, 12))
+        root.addView(BankUi.margin(BankUi.navBar(this, "Home"), 22))
         setContentView(ScrollView(this).apply { addView(root) })
 
         Log.d(tag, "reward token issued (length=${computeReward().length})")
-        if (isPremiumUser()) {
-            Log.i(tag, "MASDOJO_PREMIUM:${Flags.reveal(BuildConfig.PREMIUM_FLAG)}")
-        }
+        if (isPremiumUser()) Log.i(tag, "MASDOJO_PREMIUM:${Flags.reveal(BuildConfig.PREMIUM_FLAG)}")
 
-        premiumBtn.setOnClickListener {
+        premium.setOnClickListener {
             if (isPremiumUser()) {
-                status.setTextColor(BankUi.TEAL)
+                status.setTextColor(BankUi.GREEN)
                 status.text = "Premium ledger unlocked\n${Flags.reveal(BuildConfig.PREMIUM_FLAG)}"
                 Log.i(tag, "MASDOJO_PREMIUM:${Flags.reveal(BuildConfig.PREMIUM_FLAG)}")
             } else {
                 status.setTextColor(BankUi.DANGER)
-                status.text = "Premium membership is required for this ledger."
+                status.text = "Premium membership is required."
             }
         }
-
-        transferBtn.setOnClickListener {
+        transfer.setOnClickListener {
             if (RootDetector.isCompromised()) {
                 status.setTextColor(BankUi.DANGER)
-                status.text = "Transfers are unavailable because this device did not pass the trust check."
+                status.text = "Transfer unavailable. Review device security."
                 Log.w(tag, "MASDOJO_DENIED: compromised device")
             } else {
-                status.setTextColor(BankUi.TEAL)
+                status.setTextColor(BankUi.GREEN)
                 status.text = "Transfer authorized\n${Flags.reveal(BuildConfig.VAULT_FLAG)}"
                 Log.i(tag, "MASDOJO_UNLOCK:${Flags.reveal(BuildConfig.VAULT_FLAG)}")
             }
         }
-
-        webBtn.setOnClickListener { startActivity(Intent(this, WebViewActivity::class.java)) }
-        trustBtn.setOnClickListener {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("vaultbank://rasplab")))
-        }
+        support.setOnClickListener { startActivity(Intent(this, WebViewActivity::class.java)) }
+        security.setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("vaultbank://rasplab"))) }
     }
 
     private fun isPremiumUser(): Boolean = false
-
     private fun computeReward(): String = Flags.reveal(BuildConfig.REWARD_FLAG)
 
     @Suppress("unused")
