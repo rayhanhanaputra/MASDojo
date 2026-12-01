@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.util.Log
 import okhttp3.CertificatePinner
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -109,6 +110,48 @@ object ApiConfig {
         } catch (e: Exception) {
             Log.w(TAG, "pin check rejected the connection: ${e.javaClass.simpleName}")
             false
+        }
+    }
+
+    /** The host the pinned client talks to, and the pin it expects. */
+    private const val PINNED_HOST = "api.vaultbank.example"
+    private val vaultPinner: CertificatePinner = CertificatePinner.Builder()
+        .add(PINNED_HOST, "sha256/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+        .build()
+
+    /**
+     * A real HTTPS call to the vault API through whatever proxy the phone uses,
+     * pinned the way many apps pin by hand: once the TLS handshake is done, a
+     * network interceptor checks the server's chain with
+     * `CertificatePinner.check(host, certificates)` and aborts before a single
+     * byte of the request is sent. Behind an intercepting proxy the pin never
+     * matches, so the proxy sees a TLS connection that is opened and dropped;
+     * once `check` is neutralised, the request goes out and is readable in the
+     * proxy.
+     *
+     * Returns a one-line result for the screen; runs on the caller's thread.
+     */
+    fun pinnedVaultCall(): String {
+        val client = OkHttpClient.Builder()
+            .addNetworkInterceptor { chain ->
+                val certs = chain.connection()?.handshake()?.peerCertificates.orEmpty()
+                vaultPinner.check(chain.request().url.host, certs)
+                chain.proceed(chain.request())
+            }
+            .build()
+        val req = Request.Builder()
+            .url("https://$PINNED_HOST/v1/vault/status")
+            .header("Authorization", authorizationHeader())
+            .header("X-Client", "vaultbank-android")
+            .build()
+        return try {
+            client.newCall(req).execute().use { resp ->
+                Log.i(TAG, "pinned vault call -> ${resp.code}")
+                "HTTP ${resp.code}: ${resp.body?.string().orEmpty().take(120)}"
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "pinned vault call refused: ${e.javaClass.simpleName}: ${e.message}")
+            "refused: ${e.javaClass.simpleName}"
         }
     }
 }

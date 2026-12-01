@@ -9,8 +9,11 @@ hold it for the learner to edit/forward/drop (intercept), and routes it:
   * hosts under the reserved example/test/invalid TLDs never leave the laptop:
     a local sinkhole answers them (the scenario's "internet").
 
-HTTPS is passed through untouched (no CA on the device) and recorded as a TLS
-tunnel, which is exactly what a tester sees before they deal with pinning/CA.
+HTTPS to the scenario's hosts (the sinkhole TLDs) is decrypted with the lab CA
+the agent installs on the device, exactly like Burp: an app that pins its
+certificate opens the TLS connection and drops it without sending a request,
+which is recorded as a rejected connection. Everything else over TLS is passed
+through untouched and recorded as a tunnel.
 """
 
 from __future__ import annotations
@@ -29,6 +32,14 @@ from runner.lab import keys
 BODY_CAP = 64 * 1024
 SINK_SUFFIXES = (".example", ".test", ".invalid", ".example.com", ".example.net", ".example.org")
 HOLD_TIMEOUT_SEC = 300
+# The vault API the pinned client calls (task 061); the sinkhole's answer.
+APP_ROUTES = {
+    ("GET", "api.vaultbank.example", "/v1/vault/status"): {
+        "vault": "online",
+        "branch": "staging",
+        "note": "you are reading the pinned API's traffic",
+    },
+}
 # Android's own background chatter (Play services, RCS, ...): passed through but
 # not recorded, so the history shows the target app, not the OS.
 NOISE = re.compile(
@@ -109,17 +120,52 @@ class LabProxy:
 
     # TLS tunnels (passed through): record them so the learner sees the app
     # *is* talking, just not in the clear.
+    def __init__(self) -> None:
+        # Decrypted TLS connections to scenario hosts: client connection id ->
+        # (host, port, saw a request).
+        self._tls: dict[str, dict] = {}
+
     def http_connect(self, flow: http.HTTPFlow) -> None:
         if NOISE.search(flow.request.pretty_host):
+            return
+        if flow.request.pretty_host.endswith(SINK_SUFFIXES):
+            # Decrypted (not in ignore_hosts): the requests inside are recorded
+            # one by one; if none comes, client_disconnected records why.
+            self._tls[flow.client_conn.id] = {
+                "host": flow.request.pretty_host, "port": flow.request.port, "seen": False, "flow": flow,
+            }
             return
         fid = _new_id()
         doc = _req_doc(flow, fid)
         doc.update(state="tunnel", status=200, reason="Connection established (TLS, not decrypted)")
         _record(fid, doc)
 
+    def tls_failed_client(self, data) -> None:  # noqa: ANN001
+        """The app refused the lab CA during the handshake."""
+        info = self._tls.pop(data.context.client.id, None)
+        if info:
+            self._rejected(info, "TLS handshake failed: the app does not trust the proxy's certificate")
+
+    def client_disconnected(self, client) -> None:  # noqa: ANN001
+        info = self._tls.pop(client.id, None)
+        if info and not info["seen"]:
+            self._rejected(
+                info,
+                "TLS completed, then the app closed the connection without sending a request "
+                "(it rejected the certificate after the handshake: certificate pinning)",
+            )
+
+    def _rejected(self, info: dict, why: str) -> None:
+        fid = _new_id()
+        doc = _req_doc(info["flow"], fid)
+        doc.update(state="error", error=why, reason="Rejected by the app")
+        _record(fid, doc)
+
     async def request(self, flow: http.HTTPFlow) -> None:
         if flow.request.method == "CONNECT":
             return
+        if flow.client_conn.id in self._tls:
+            self._tls[flow.client_conn.id]["seen"] = True
         if NOISE.search(flow.request.pretty_host) and "X-MASDojo-Source" not in flow.request.headers:
             return
         fid = flow.metadata.get("lab_id")
@@ -204,6 +250,8 @@ class LabProxy:
             path = req.path.split("?", 1)[0]
             canned = _r.hget(keys.SINK, f"{req.method} {host}{path}") if flow.metadata.get("scripted") else None
             status, body, headers = 200, json.dumps({"ok": True}), {"Content-Type": "application/json"}
+            if (req.method, host, path) in APP_ROUTES:
+                body = json.dumps(APP_ROUTES[(req.method, host, path)])
             if canned:
                 c = json.loads(canned)
                 status = int(c.get("status", 200))

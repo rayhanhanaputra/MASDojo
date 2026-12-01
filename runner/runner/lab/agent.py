@@ -95,7 +95,7 @@ class ProxyProcess:
             str(mitmdump if mitmdump.exists() else "mitmdump"),
             "--listen-host", "127.0.0.1", "-p", str(self.port), "-q",
             "-s", str(addon),
-            "--set", "ignore_hosts=^.*:443$",
+            "--set", f"ignore_hosts={keys.IGNORE_HOSTS}",
             "--set", "connection_strategy=lazy",
             "--set", "block_global=false",
         ]
@@ -383,7 +383,7 @@ class LabAgent:
             step("proxy", "running")
             self.proxy.ensure()
             self.dev.sh(f"settings put global http_proxy 10.0.2.2:{PROXY_PORT}", timeout=10)
-            step("proxy", "done", "HTTP via the lab proxy; HTTPS tunnels pass through")
+            step("proxy", "done", f"HTTP and the scenario's HTTPS via the lab proxy; {self._ensure_ca()}")
 
             current = "data"
             step("data", "running")
@@ -419,6 +419,37 @@ class LabAgent:
                 raise RuntimeError(f"install failed: {out.strip()[-300:]}")
         self.r.set(marker, digest)
         return f"installed {apk.name}"
+
+    def _ensure_ca(self) -> str:
+        """Trust the lab proxy's CA on the device (user store, like installing
+        Burp's certificate), so HTTPS to the scenario's hosts can be decrypted.
+        Apps that only trust system CAs, or pin, still refuse it."""
+        pem = Path("~/.mitmproxy/mitmproxy-ca-cert.pem").expanduser()
+        for _ in range(30):  # mitmdump writes it on first start
+            if pem.is_file():
+                break
+            time.sleep(0.2)
+        if not pem.is_file():
+            return "no proxy CA yet, HTTPS stays opaque"
+        try:
+            h = subprocess.run(
+                ["openssl", "x509", "-inform", "PEM", "-subject_hash_old", "-noout", "-in", str(pem)],
+                capture_output=True, text=True, timeout=10, check=True,
+            ).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            return "openssl not found, HTTPS stays opaque"
+        dest = f"/data/misc/user/0/cacerts-added/{h}.0"
+        local_sha = hashlib.sha256(pem.read_bytes()).hexdigest()
+        if local_sha in self.dev.sh(f"sha256sum {dest} 2>/dev/null", timeout=10):
+            return "lab CA trusted"
+        self.dev.run("push", str(pem), "/data/local/tmp/.masdojo_ca.pem", timeout=30, check=True)
+        self.dev.sh(
+            "mkdir -p /data/misc/user/0/cacerts-added && "
+            f"mv /data/local/tmp/.masdojo_ca.pem {dest} && chmod 644 {dest} && "
+            f"chown system:system {dest} 2>/dev/null; restorecon {dest} 2>/dev/null; true",
+            timeout=15,
+        )
+        return "lab CA installed"
 
     def _ensure_frida(self) -> str:
         if self.dev.sh("pidof frida-server", timeout=10).strip():

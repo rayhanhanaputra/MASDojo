@@ -7,7 +7,8 @@ ANDROID_BUILD_IMAGE ?= mingc/android-build-box:latest
 # ANDROID_HOME if set, else the usual install locations.
 ANDROID_SDK_ROOT ?= $(or $(ANDROID_HOME),$(firstword $(wildcard $(HOME)/Library/Android/sdk /opt/homebrew/share/android-commandlinetools /usr/local/share/android-commandlinetools $(HOME)/Android/Sdk)))
 export ANDROID_SDK_ROOT
-# Host targets use runner/.venv when it exists (pip install -e "runner[lab]").
+# Host targets use runner/.venv when it exists (pip install -e "runner[lab,device]";
+# device brings the frida bindings the grader needs).
 RUNNER_PY := $(if $(wildcard runner/.venv/bin/python),$(CURDIR)/runner/.venv/bin/python,python)
 
 help: ## Show this help

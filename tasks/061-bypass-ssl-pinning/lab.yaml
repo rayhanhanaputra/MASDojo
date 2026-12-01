@@ -1,0 +1,55 @@
+briefing: >
+  Your proxy's certificate is trusted on the test phone, yet VaultBank's vault
+  API stays dark: the app pins the server's certificate in code. On the device
+  is VaultBank's RASP screen; its last line is a live HTTPS call to the vault
+  API through your proxy. Make that call readable in your HTTP history.
+steps:
+  - title: See the pinned call fail
+    body: >
+      The RASP screen is open on the phone. Its last line, **Vault API (pinned
+      HTTPS)**, says `refused`. Tap around; if you lose the screen,
+      **Relaunch app** brings it back.
+    tool: device
+    check: {type: foreground, package: org.masdojo.vaultbank}
+  - title: Find the refused connection in the proxy
+    body: >
+      Open **Proxy → HTTP history** and select the `CONNECT` to
+      `api.vaultbank.example`. The TLS handshake with your proxy completed, but
+      the app hung up before sending a single request.
+    tool: proxy
+    check: {type: proxy, host: 'api\.vaultbank\.example'}
+  - title: Confirm it is pinning, not trust
+    body: >
+      The system log says why the app hung up. Your CA was accepted by Android;
+      something in the app rejected the certificate anyway.
+    tool: terminal
+    cmd: adb logcat -d -s VaultBank | grep -i pinn
+    check: {type: terminal, output: 'pinning failure'}
+  - title: Find where the pin is enforced
+    body: >
+      Pull the installed app and decompile it. Look for the library class that
+      compares the server's certificates against the pins, and for the code in
+      VaultBank that calls it.
+    tool: terminal
+    cmd: "adb pull $(adb shell pm path org.masdojo.vaultbank | head -1 | cut -d: -f2) app.apk && jadx -d src app.apk && grep -rln CertificatePinner src/sources/org/masdojo"
+    check: {type: terminal, output: 'ApiConfig'}
+  - title: Hook it and open the screen again
+    body: >
+      Write your hook in **Files** (frida names autocomplete), spawn VaultBank
+      with it, then open the RASP screen while it runs:
+      `adb shell am start -n org.masdojo.vaultbank/.RaspLabActivity`. The vault
+      line should change.
+    tool: files
+    cmd: frida -U -f org.masdojo.vaultbank -l script.js
+  - title: Read the decrypted request
+    body: >
+      Back in **HTTP history**, a `GET https://api.vaultbank.example/v1/vault/status`
+      is now there in the clear. Look at its headers: you have seen that key
+      before.
+    tool: proxy
+    check: {type: proxy, method: GET, path: '^/v1/vault/status', status: '200'}
+  - title: Submit your hook
+    body: >
+      Paste the script into the submit box. The grader runs VaultBank on the
+      device without it (pin holds), then with it (pin defeated).
+    check: {type: solved}

@@ -27,3 +27,7 @@ SINK = "masdojo:lab:sink"  # hash "METHOD host/path" -> canned response json
 DEVICE_BUSY = "masdojo:device:busy"
 
 MAX_FLOWS = 500
+
+# mitmdump ignore_hosts: TLS to anything but the scenario's hosts (the sinkhole
+# TLDs) passes through undecrypted.
+IGNORE_HOSTS = r"^(?!.*\.(example|test|invalid)(\.(com|net|org))?:\d+$).*:443$"

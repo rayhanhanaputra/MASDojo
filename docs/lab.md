@@ -22,6 +22,14 @@ the backend only through Redis. The screen comes from the emulator's own gRPC
 controller (falls back to `adb screencap`). The proxy is mitmproxy on
 `127.0.0.1:8082`; the device reaches it as `10.0.2.2:8082`.
 
+HTTPS works like Burp with its certificate installed: the agent puts the
+mitmproxy CA in the device's user CA store, and TLS to the scenario's hosts
+(`.example`, `.test`, `.invalid`) is decrypted. An app that pins its
+certificate completes the handshake and then drops the connection; that shows
+in HTTP history as a `CONNECT` "Rejected by the app". TLS to any other host
+passes through undecrypted and shows as a tunnel. VaultBank trusts user CAs for
+its API host but pins it in code (`ApiConfig.pinnedVaultCall`, task 061).
+
 On "Launch lab" the agent: attaches to the device, installs the task's target app,
 checks frida-server, routes the device through the proxy, plants this learner's
 data on the device, and launches the app. The backend writes the learner's task
@@ -75,7 +83,7 @@ Relaunch):
     # Requests the app "sends" right after launch: sent FROM the device through
     # the lab proxy, so they show up in HTTP history like real app traffic.
     # Write ordinary raw requests (origin-form + Host). `CONNECT host:443` lines
-    # appear as TLS tunnels. Hosts on 10.0.2.2 reach the host machine
+    # to other hosts appear as TLS tunnels. Hosts on 10.0.2.2 reach the host machine
     # (10.0.2.2:8091 = vulnapi). Hosts under .example / .test / .invalid never
     # leave the laptop: they get `response` if given, else a generic 200.
     "traffic": [

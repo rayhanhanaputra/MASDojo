@@ -11,6 +11,14 @@
          goes over plain HTTP (task 051) and must reach the learner's proxy. -->
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="true">api.vaultbank.example</domain>
+        <!-- A debugging leftover in the release build: user-installed CAs are
+             trusted and override the pins below, so a proxy CA gets through
+             the platform checks. The pin in code (ApiConfig.pinnedVaultCall)
+             is what still stops interception (task 061). -->
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" overridePins="true" />
+        </trust-anchors>
         <pin-set>
             <pin digest="SHA-256">AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=</pin>
         </pin-set>

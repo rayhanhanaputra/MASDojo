@@ -78,6 +78,14 @@ class RaspLabActivity : AppCompatActivity() {
             reason = "MASDOJO_DENIED_INTEGRITY: signature mismatch (tampered/unsigned build)",
             unlock = "MASDOJO_UNLOCK_INTEGRITY", flag = Flags.reveal(BuildConfig.INTEGRITY_FLAG),
         )
+        // A live call to the pinned vault API, so the pin's effect shows in the
+        // proxy: dropped TLS while it holds, a readable request once it doesn't.
+        val vault = TextView(this).apply { textSize = 14f; text = "Vault API (pinned HTTPS): connecting…" }
+        lines.addView(vault)
+        Thread {
+            val result = ApiConfig.pinnedVaultCall()
+            runOnUiThread { vault.text = "Vault API (pinned HTTPS): $result" }
+        }.start()
     }
 
     private fun gate(root: LinearLayout, title: String, clean: Boolean, reason: String, unlock: String, flag: String) {
