@@ -7,7 +7,7 @@ import { DeviceScreen } from "../components/lab/DeviceScreen";
 import { TerminalPane, type TerminalHandle } from "../components/lab/TerminalPane";
 import { ProxyPanel } from "../components/lab/ProxyPanel";
 import { FilesPane } from "../components/lab/FilesPane";
-import { MissionPanel, type Tool } from "../components/lab/MissionPanel";
+import { MissionPanel } from "../components/lab/MissionPanel";
 import { SubmitForm } from "../components/SubmitForm";
 import { GraderPane } from "../components/lab/GraderPane";
 
@@ -105,10 +105,6 @@ export function LabWorkspacePage() {
   const paste = useCallback((cmd: string) => {
     setPane("terminal");
     setTimeout(() => termRef.current?.paste(cmd), 40);
-  }, []);
-
-  const openTool = useCallback((t: Tool) => {
-    if (t !== "device") setPane(t);
   }, []);
 
   async function deviceAction(a: "relaunch" | "reset") {
@@ -263,7 +259,7 @@ export function LabWorkspacePage() {
 
       <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(300px,360px)_minmax(320px,440px)_minmax(0,1fr)]">
         <aside className="min-h-0 border-r border-ink-500/60 bg-ink-900/60">
-          <MissionPanel key={sessionId} task={task} sessionId={sessionId} mission={mission} onPaste={paste} onTool={openTool}>
+          <MissionPanel key={sessionId} task={task} sessionId={sessionId} mission={mission} onPaste={paste}>
             <div>
               {task.success_type === "frida_assert" ? (
                 <WorkspaceSubmit

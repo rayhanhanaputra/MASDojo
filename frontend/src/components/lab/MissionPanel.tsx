@@ -5,12 +5,6 @@ import { StuckHelp } from "./StuckHelp";
 
 export type Tool = "device" | "terminal" | "proxy" | "files";
 
-const TOOL_LABEL: Record<Tool, string> = {
-  device: "device",
-  terminal: "terminal",
-  proxy: "proxy",
-  files: "files",
-};
 
 /** The step-by-step mission: what to do next, verified live where possible. */
 export function MissionPanel({
@@ -18,14 +12,12 @@ export function MissionPanel({
   sessionId,
   mission,
   onPaste,
-  onTool,
   children,
 }: {
   task: TaskDetail;
   sessionId: number;
   mission: LabMission | null;
   onPaste: (cmd: string) => void;
-  onTool: (t: Tool) => void;
   children?: React.ReactNode; // the submit box
 }) {
   // Per lab session: a new session (e.g. a fresh demo) starts with nothing ticked.
@@ -103,7 +95,6 @@ export function MissionPanel({
                 })
               }
               onPaste={onPaste}
-              onTool={onTool}
               cmdShown={shown.has(i)}
               onShowCmd={() => setShown((x) => new Set(x).add(i))}
             />
@@ -130,7 +121,6 @@ function StepCard({
   onToggle,
   onManual,
   onPaste,
-  onTool,
   cmdShown,
   onShowCmd,
 }: {
@@ -142,7 +132,6 @@ function StepCard({
   onToggle: () => void;
   onManual: (v: boolean) => void;
   onPaste: (cmd: string) => void;
-  onTool: (t: Tool) => void;
   cmdShown: boolean;
   onShowCmd: () => void;
 }) {
@@ -199,11 +188,6 @@ function StepCard({
                 </button>
               </div>
             </div>
-          )}
-          {step.tool && step.tool !== "device" && (
-            <button className="text-xs text-signal-cyan hover:underline" onClick={() => onTool(step.tool!)}>
-              Open {TOOL_LABEL[step.tool]}
-            </button>
           )}
         </div>
       )}
