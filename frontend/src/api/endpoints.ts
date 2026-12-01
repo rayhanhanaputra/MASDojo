@@ -81,6 +81,10 @@ export const api = {
     form.append("file", file);
     return uploadForm<Submission>(`/submissions/${encodeURIComponent(taskId)}/apk`, form);
   },
+  submitScriptFromLab: (taskId: string, path: string) =>
+    request<Submission>(`/submissions/${taskId}/script-from-lab`, { method: "POST", body: { path } }),
+  labFindFiles: (ext: string) =>
+    request<{ files: { path: string; size: number; mtime: number }[] }>(`/lab/workspace/find?ext=${encodeURIComponent(ext)}`),
   submitApkFromLab: (taskId: string, path: string) =>
     request<Submission>(`/submissions/${taskId}/apk-from-lab`, { method: "POST", body: { path } }),
   getSubmission: (id: number) => request<Submission>(`/submissions/${id}`),

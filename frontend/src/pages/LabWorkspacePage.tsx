@@ -265,13 +265,23 @@ export function LabWorkspacePage() {
         <aside className="min-h-0 border-r border-ink-500/60 bg-ink-900/60">
           <MissionPanel key={sessionId} task={task} sessionId={sessionId} mission={mission} onPaste={paste} onTool={openTool}>
             <div>
-              <SubmitForm
-                task={task}
-                onSubmit={async (payload) => track(await api.submit(taskId, payload))}
-                onSubmitApk={async (file) => track(await api.submitApk(taskId, file))}
-              />
-              {task.success_type === "patch_assert" && (
-                <LabFileSubmit onSubmit={async (path) => track(await api.submitApkFromLab(taskId, path))} />
+              {task.success_type === "frida_assert" ? (
+                <WorkspaceSubmit
+                  ext="js"
+                  what="hook"
+                  empty="Save your hook as a .js file in Files, then submit it here."
+                  onSubmit={async (path) => track(await api.submitScriptFromLab(taskId, path))}
+                />
+              ) : task.success_type === "patch_assert" ? (
+                <WorkspaceSubmit
+                  ext="apk"
+                  what="build"
+                  prefer="dist/vaultbank-patched.apk"
+                  empty="Build and sign your APK in the terminal, then submit it here."
+                  onSubmit={async (path) => track(await api.submitApkFromLab(taskId, path))}
+                />
+              ) : (
+                <SubmitForm task={task} onSubmit={async (payload) => track(await api.submit(taskId, payload))} />
               )}
             </div>
           </MissionPanel>
@@ -451,23 +461,68 @@ function LaunchOverlay({ status, onRetry }: { status: LabStatus | null; onRetry:
   );
 }
 
-function LabFileSubmit({ onSubmit }: { onSubmit: (path: string) => Promise<void> }) {
-  const [path, setPath] = useState("dist/vaultbank-patched.apk");
+/** Submit a file the learner made in the lab (their hook, their build): the
+ * grader reads it from the workspace, nothing is pasted. */
+function WorkspaceSubmit({
+  ext,
+  what,
+  prefer,
+  empty,
+  onSubmit,
+}: {
+  ext: string;
+  what: string;
+  prefer?: string;
+  empty: string;
+  onSubmit: (path: string) => Promise<void>;
+}) {
+  const [files, setFiles] = useState<string[] | null>(null);
+  const [path, setPath] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const refresh = useCallback(async () => {
+    try {
+      const r = await api.labFindFiles(ext);
+      const list = r.files.map((f) => f.path);
+      setFiles(list);
+      setPath((cur) => (cur && list.includes(cur) ? cur : prefer && list.includes(prefer) ? prefer : list[0] ?? ""));
+    } catch {
+      setFiles([]);
+    }
+  }, [ext, prefer]);
+
+  useEffect(() => {
+    refresh();
+    const t = window.setInterval(refresh, 5000);
+    return () => window.clearInterval(t);
+  }, [refresh]);
+
+  if (files === null) return <div className="h-10" />;
+  if (!files.length) return <p className="py-2 text-center text-xs text-zinc-500">{empty}</p>;
   return (
-    <div className="mt-3 border-t border-ink-500/60 pt-3">
-      <p className="mb-1.5 text-xs text-zinc-500">or an APK you built in the terminal:</p>
+    <div className="space-y-1.5">
       <div className="flex gap-2">
-        <input className="input h-8 flex-1 py-0 font-mono text-xs" value={path} onChange={(e) => setPath(e.target.value)} />
+        <select
+          aria-label={`your ${what}`}
+          className="input h-10 min-w-0 flex-1 py-0 font-mono text-xs"
+          value={path}
+          onChange={(e) => setPath(e.target.value)}
+        >
+          {files.map((f) => (
+            <option key={f} value={f}>
+              {f}
+            </option>
+          ))}
+        </select>
         <button
-          className="btn-primary btn-sm"
-          disabled={busy || !path.trim()}
+          className="btn-primary h-10 shrink-0"
+          disabled={busy || !path}
           onClick={async () => {
             setBusy(true);
             setErr("");
             try {
-              await onSubmit(path.trim());
+              await onSubmit(path);
             } catch (e) {
               setErr(e instanceof Error ? e.message : "failed");
             } finally {
@@ -475,10 +530,10 @@ function LabFileSubmit({ onSubmit }: { onSubmit: (path: string) => Promise<void>
             }
           }}
         >
-          Submit
+          {busy ? "Submitting…" : "Submit"}
         </button>
       </div>
-      {err && <p className="mt-1 text-xs text-signal-red">{err}</p>}
+      {err && <p className="text-xs text-signal-red">{err}</p>}
     </div>
   );
 }

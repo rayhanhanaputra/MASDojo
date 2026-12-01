@@ -49,6 +49,6 @@ steps:
     check: {type: proxy, method: GET, path: '^/v1/vault/status', status: '200'}
   - title: Submit your hook
     body: >
-      Paste the script into the submit box. The grader runs VaultBank on the
+      Pick your hook file under Submit and press Submit; the grader reads it from your workspace. The grader runs VaultBank on the
       device without it (pin holds), then with it (pin defeated).
     check: {type: solved}

@@ -94,7 +94,7 @@ def _default_steps(task_id: str) -> dict | None:
              "cmd": f"frida -U -f {pkg} -l script.js",
              "body": "In **Files**, create `script.js` (frida API names autocomplete), save with Ctrl/⌘ S and press **Run**, "
                      "or run the command here to spawn the app with it. Watch the result on the phone. "
-                     "When it works, paste the script into the submit box."},
+                     "When it works, pick the file under Submit."},
             submit,
         ]
     elif kind == "patch_assert":

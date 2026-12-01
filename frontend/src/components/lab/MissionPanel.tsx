@@ -172,8 +172,12 @@ function StepCard({
         <div className="space-y-2.5 pb-3 pl-10 pr-2">
           {step.body && <RichText text={step.body} className="text-[13px] text-zinc-400" />}
           {step.cmd && !cmdShown && (
-            <button className="text-xs text-zinc-500 hover:text-zinc-200" onClick={onShowCmd}>
-              Not sure how? Show the command
+            <button
+              type="button"
+              className="inline-flex items-center gap-1.5 rounded-md border border-ink-400 px-2.5 py-1 text-xs text-zinc-300 transition-colors hover:border-phosphor/60 hover:text-phosphor"
+              onClick={onShowCmd}
+            >
+              <span aria-hidden>›_</span> Show the command
             </button>
           )}
           {step.cmd && cmdShown && (

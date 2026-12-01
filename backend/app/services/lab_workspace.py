@@ -178,3 +178,25 @@ def remove(container: str, user_id: int, task_id: str, rel: str) -> None:
     p = _exec(container, f"cd '{workdir}' && test -e '{rel}' && rm -rf -- '{rel}'")
     if p.returncode != 0:
         raise FileNotFoundError(f"{rel}: no such file in your workspace")
+
+
+def find_files(container: str, user_id: int, task_id: str, ext: str, limit: int = 50) -> list[dict]:
+    """Files with this extension in the workspace, newest first. Decompiler and
+    apktool output (sources/, smali/, original/) is skipped: that's not the
+    learner's work."""
+    if not ext.isalnum() or len(ext) > 8:
+        raise ValueError("bad extension")
+    workdir = task_workdir(user_id, task_id)
+    p = subprocess.run(
+        ["docker", "exec", container, "sh", "-c",
+         f"mkdir -p '{workdir}' && cd '{workdir}' && find . -maxdepth 4 -type f -name '*.{ext}' "
+         "-not -path '*/sources/*' -not -path '*/resources/*' -not -path '*/smali*' -not -path '*/original/*' "
+         "-not -path '*/build/*' -printf '%T@\\t%s\\t%P\\n' | sort -rn | head -" + str(int(limit))],
+        capture_output=True, text=True, timeout=20, check=False,
+    )
+    out = []
+    for line in p.stdout.splitlines():
+        parts = line.split("\t", 2)
+        if len(parts) == 3:
+            out.append({"path": parts[2], "size": int(parts[1]), "mtime": float(parts[0])})
+    return out

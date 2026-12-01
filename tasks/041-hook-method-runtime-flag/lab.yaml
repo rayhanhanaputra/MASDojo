@@ -34,6 +34,6 @@ steps:
     check: {type: terminal, output: "'type': 'send'"}
   - title: Submit your hook
     body: >
-      Paste the script into the submit box. The grader runs it on the device and
+      Pick your hook file under Submit and press Submit; the grader reads it from your workspace. The grader runs it on the device and
       reports what it saw.
     check: {type: solved}

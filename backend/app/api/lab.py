@@ -279,6 +279,20 @@ def workspace_list(
     return {"path": path.strip("/"), "entries": entries}
 
 
+@router.get("/workspace/find")
+def workspace_find(
+    ext: str = Query(..., max_length=8),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """The learner's own files of one type (e.g. their .js hooks), newest first."""
+    s, container = _workspace_or_409(db, user)
+    try:
+        return {"files": lab_workspace.find_files(container, s.user_id, s.task_id, ext)}
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+
+
 @router.get("/workspace/file")
 def workspace_file(
     path: str = Query(...),

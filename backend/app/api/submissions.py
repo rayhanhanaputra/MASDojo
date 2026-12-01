@@ -225,6 +225,46 @@ def submit_apk_from_lab(
     return _accept_apk(db, user, task, data, body.path.rsplit("/", 1)[-1])
 
 
+@router.post(
+    "/{task_id}/script-from-lab", response_model=SubmissionPublic, status_code=status.HTTP_202_ACCEPTED
+)
+def submit_script_from_lab(
+    task_id: str,
+    body: LabFileSubmit,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Submission:
+    """Grade a Frida script the learner saved in their lab workspace (no pasting)."""
+    from app.api.lab import workspace_container
+    from app.services import lab_session, lab_workspace
+
+    task = db.get(Task, task_id)
+    if not task:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Task not found")
+    if task.success_type != "frida_assert" or task.grader_status != "implemented":
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This task does not take a script.")
+    sess = lab_session.get_active(db, user)
+    container = workspace_container(sess, db) if sess is not None and sess.task_id == task_id else None
+    if not container:
+        raise HTTPException(status.HTTP_409_CONFLICT, "launch the lab for this task first")
+    try:
+        data = lab_workspace.read_file(container, user.id, task_id, body.path, 256 * 1024)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    except OverflowError as exc:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "That script is larger than 256 KB.") from exc
+    script = data.decode("utf-8", "replace").strip()
+    if not script:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"{body.path} is empty.")
+    payload = {"script": script, "file": body.path}
+    _validate_payload(task.success_type, payload)
+    submission = _enqueue_submission(db, user, task, payload)
+    logger.info("user {} submitted {} from the lab for {} (submission {})", user.id, body.path, task_id, submission.id)
+    return submission
+
+
 @router.get("/{submission_id}", response_model=SubmissionPublic)
 def get_submission(
     submission_id: int,

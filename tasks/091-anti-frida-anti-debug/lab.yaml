@@ -41,6 +41,6 @@ steps:
     check: {type: terminal, output: 'MASDOJO_UNLOCK_TAMPER:'}
   - title: Submit your hook
     body: >
-      Paste the script into the submit box. The grader runs VaultBank on the
+      Pick your hook file under Submit and press Submit; the grader reads it from your workspace. The grader runs VaultBank on the
       device without it (locked), then with it (unlocked).
     check: {type: solved}
