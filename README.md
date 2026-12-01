@@ -4,7 +4,6 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Black%20Hat-Arsenal%20Europe%202026-black.svg" alt="Black Hat Arsenal Europe 2026">
-  <img src="https://github.com/rayhanhanaputra/MASDojo/actions/workflows/ci.yml/badge.svg" alt="CI">
   <img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License">
   <img src="https://img.shields.io/badge/OWASP-MASVS%20%2F%20MASTG-green.svg" alt="MASVS / MASTG">
 </p>
