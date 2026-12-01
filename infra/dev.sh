@@ -38,12 +38,13 @@ start_bg() { # name, make target
   echo $! >"$RUN/$1.pid"
 }
 
-stop_bg() {
-  if alive "$1"; then
-    say "stopping $1"
-    pkill -P "$(cat "$RUN/$1.pid")" 2>/dev/null || true
-    kill "$(cat "$RUN/$1.pid")" 2>/dev/null || true
-  fi
+stop_bg() { # name, process pattern
+  if alive "$1"; then say "stopping $1"; fi
+  # make -> sh -> python: stop the real process by what it runs, not just make
+  pkill -f "$2" 2>/dev/null || true
+  for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "$2" >/dev/null || break; sleep 0.5; done
+  pkill -9 -f "$2" 2>/dev/null || true # a grader blocked on its queue ignores TERM
+  [ -f "$RUN/$1.pid" ] && kill "$(cat "$RUN/$1.pid")" 2>/dev/null || true
   rm -f "$RUN/$1.pid"
 }
 
@@ -111,8 +112,10 @@ status() {
 }
 
 down() {
-  stop_bg lab-agent
-  stop_bg grader
+  stop_bg lab-agent "[-]m runner.lab.agent"
+  stop_bg grader "[-]m runner.worker"
+  # the agent's mitmdump child outlives it and would hold the proxy port
+  pkill -f "mitmdump.*proxy_addon.py" 2>/dev/null || true
   if [ "${1:-}" = "--all" ]; then
     say "stopping the stack"
     docker compose --profile lab down

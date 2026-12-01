@@ -89,6 +89,10 @@ class ProxyProcess:
     def ensure(self) -> None:
         if self.alive():
             return
+        # A proxy left behind by an earlier agent would hold the port and make
+        # every start fail (and keep serving old code): clear it first.
+        subprocess.run(["pkill", "-f", f"mitmdump.*-p {self.port} .*proxy_addon.py"], check=False)
+        time.sleep(0.3)
         addon = Path(__file__).with_name("proxy_addon.py")
         mitmdump = Path(sys.executable).with_name("mitmdump")
         cmd = [
@@ -187,8 +191,8 @@ def proxy_form(raw: str, scripted: bool = False) -> str:
         if body:
             lines.append(f"Content-Length: {len(body.encode())}")
         lines.append("Connection: close")
-        if scripted:
-            lines.append("X-MASDojo-Scripted: 1")
+    if scripted:
+        lines.append("X-MASDojo-Scripted: 1")
     return "\r\n".join(lines) + "\r\n\r\n" + body
 
 

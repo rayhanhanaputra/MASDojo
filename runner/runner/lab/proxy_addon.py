@@ -128,7 +128,10 @@ class LabProxy:
     def http_connect(self, flow: http.HTTPFlow) -> None:
         if NOISE.search(flow.request.pretty_host):
             return
-        if flow.request.pretty_host.endswith(SINK_SUFFIXES):
+        # The scenario's own background HTTPS (scripted CONNECTs that never
+        # start TLS) is shown as the tunnel it stands for, not as a rejection.
+        scripted = "X-MASDojo-Scripted" in flow.request.headers
+        if flow.request.pretty_host.endswith(SINK_SUFFIXES) and not scripted:
             # Decrypted (not in ignore_hosts): the requests inside are recorded
             # one by one; if none comes, client_disconnected records why.
             self._tls[flow.client_conn.id] = {
@@ -137,6 +140,9 @@ class LabProxy:
             return
         fid = _new_id()
         doc = _req_doc(flow, fid)
+        if scripted:
+            del flow.request.headers["X-MASDojo-Scripted"]
+            doc = _req_doc(flow, fid)
         doc.update(state="tunnel", status=200, reason="Connection established (TLS, not decrypted)")
         _record(fid, doc)
 
