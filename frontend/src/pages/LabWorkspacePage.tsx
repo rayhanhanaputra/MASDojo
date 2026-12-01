@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/endpoints";
-import type { LabMission, LabStatus, Submission, TaskDetail } from "../api/types";
+import type { LabMission, LabStatus, SkillMap, Submission, TaskDetail } from "../api/types";
 import { Spinner, Wordmark } from "../components/ui";
 import { DeviceScreen } from "../components/lab/DeviceScreen";
 import { TerminalPane, type TerminalHandle } from "../components/lab/TerminalPane";
@@ -30,6 +30,11 @@ export function LabWorkspacePage() {
   const [history, setHistory] = useState<Submission[]>([]);
   const termRef = useRef<TerminalHandle | null>(null);
   const pollRef = useRef<number | null>(null);
+  const [map, setMap] = useState<SkillMap | null>(null);
+
+  useEffect(() => {
+    api.skillMap().then(setMap).catch(() => undefined);
+  }, []);
 
   // Open the lab: reuse this task's session if one is live, else start and prepare one.
   useEffect(() => {
@@ -172,6 +177,12 @@ export function LabWorkspacePage() {
   const ready = prep?.state === "ready";
   const shown = submission ?? history[0] ?? null;
   const solved = mission?.solved || history.some((h) => h.status === "passed");
+  // Previous / next lab in story order (tasks/curriculum.yaml).
+  const order = map?.modules.flatMap((m) => m.tasks) ?? [];
+  const at = order.indexOf(taskId);
+  const titleOf = (id: string) => map?.nodes.find((n) => n.id === id)?.title ?? id;
+  const prevId = at > 0 ? order[at - 1] : null;
+  const nextId = at >= 0 && at < order.length - 1 ? order[at + 1] : null;
   const health = !agent
     ? { ok: false, text: "Device offline" }
     : !ready
@@ -187,6 +198,36 @@ export function LabWorkspacePage() {
         <h1 className="min-w-0 truncate text-sm font-medium text-zinc-100">{task.title}</h1>
         {solved && <span className="text-xs text-phosphor">✓ Solved</span>}
         <div className="ml-auto flex items-center gap-4">
+          {at >= 0 && (
+            <nav className="flex items-center gap-1 text-xs" aria-label="Labs">
+              <button
+                className="rounded px-2 py-1 text-zinc-500 hover:bg-ink-700 hover:text-zinc-100 disabled:opacity-30 disabled:hover:bg-transparent"
+                disabled={!prevId}
+                title={prevId ? `Previous: ${titleOf(prevId)}` : undefined}
+                onClick={() => prevId && navigate(`/tasks/${prevId}`)}
+              >
+                ‹
+              </button>
+              <span className="tabular-nums text-zinc-500">
+                {at + 1}/{order.length}
+              </span>
+              {nextId && (
+                <button
+                  className={solved ? "btn-primary btn-sm ml-1" : "rounded px-2 py-1 text-zinc-400 hover:bg-ink-700 hover:text-zinc-100"}
+                  title={`Next: ${titleOf(nextId)}`}
+                  onClick={() => navigate(`/tasks/${nextId}`)}
+                >
+                  {solved ? (
+                    <>
+                      <span className="max-w-[240px] truncate">Next lab: {titleOf(nextId)}</span>→
+                    </>
+                  ) : (
+                    "Next ›"
+                  )}
+                </button>
+              )}
+            </nav>
+          )}
           <span
             className="flex items-center gap-1.5 text-xs text-zinc-400"
             title={agent ? `${agent.serial} · proxy :${agent.proxy_port}` : "start it with: make lab-host"}

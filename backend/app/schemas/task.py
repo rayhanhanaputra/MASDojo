@@ -56,6 +56,7 @@ class ModuleInfo(BaseModel):
     id: str
     name: str
     story: str
+    tasks: list[str] = []
 
 
 class SkillMap(BaseModel):

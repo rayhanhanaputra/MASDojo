@@ -132,3 +132,19 @@ def test_workspace_write_refuses_escapes(monkeypatch):
         except ValueError:
             continue
         raise AssertionError(bad)
+
+
+def test_a_step_command_ticks_when_the_learner_runs_it():
+    from app.services import lab_steps
+
+    steps = [{"title": "Read the breadcrumb", "tool": "terminal", "cmd": "adb shell ls -la /sdcard/Download/"}]
+    fresh = lab_steps.evaluate(steps, 0, False, None, terminal=lambda: "")
+    assert fresh[0]["auto"] and not fresh[0]["done"]
+    typed = "~ $ adb shell ls -la /sdcard/Download/\ntotal 0\n"
+    assert lab_steps.evaluate(steps, 0, False, None, terminal=lambda: typed)[0]["done"]
+    # argument order does not matter; another command does not count
+    assert lab_steps.ran("adb logcat -d -s Tag", "~ $ adb logcat -s Tag -d\n")
+    assert not lab_steps.ran("adb logcat -d -s Tag", "~ $ adb devices\n")
+    # logcat output ticks it too
+    out = "12-01 09:19:00.414  6863  6863 I Tag: hello\n"
+    assert lab_steps.evaluate([{"title": "x", "cmd": "adb logcat -d -s Tag"}], 0, False, None, terminal=lambda: out)[0]["done"]

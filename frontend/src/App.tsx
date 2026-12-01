@@ -45,6 +45,12 @@ function Protected({ children }: { children: ReactNode }) {
   return user ? <>{children}</> : <Navigate to="/login" replace />;
 }
 
+/** Remount the lab per task, so moving to the next lab starts from a clean page. */
+function KeyedLab() {
+  const { taskId = "" } = useParams();
+  return <LabWorkspacePage key={taskId} />;
+}
+
 function LegacyLabRedirect() {
   const { taskId = "" } = useParams();
   return <Navigate to={`/tasks/${taskId}`} replace />;
@@ -66,7 +72,7 @@ export default function App() {
         path="/tasks/:taskId"
         element={
           <Protected>
-            <LabWorkspacePage />
+            <KeyedLab />
           </Protected>
         }
       />

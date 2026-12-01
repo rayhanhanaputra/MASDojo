@@ -11,7 +11,7 @@ from app.core.config import settings
 
 
 def load_curriculum() -> dict:
-    """{"engagement": {title, story}, "modules": [{id, name, story}]}; empty if absent."""
+    """{"engagement": {title, story}, "modules": [{id, name, story, tasks}]}; empty if absent."""
     path = Path(settings.tasks_dir) / "curriculum.yaml"
     try:
         doc = yaml.safe_load(path.read_text()) or {}
@@ -22,7 +22,12 @@ def load_curriculum() -> dict:
     return {
         "engagement": {"title": str(eng.get("title", "")), "story": " ".join(str(eng.get("story", "")).split())},
         "modules": [
-            {"id": str(m["id"]), "name": str(m.get("name", "")), "story": " ".join(str(m.get("story", "")).split())}
+            {
+                "id": str(m["id"]),
+                "name": str(m.get("name", "")),
+                "story": " ".join(str(m.get("story", "")).split()),
+                "tasks": [str(t) for t in m.get("tasks") or []],
+            }
             for m in doc.get("modules") or []
             if "id" in m
         ],

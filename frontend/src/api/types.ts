@@ -176,6 +176,8 @@ export interface ModuleInfo {
   id: string;
   name: string;
   story: string;
+  /** Task ids in story order. */
+  tasks: string[];
 }
 
 export interface SkillMap {

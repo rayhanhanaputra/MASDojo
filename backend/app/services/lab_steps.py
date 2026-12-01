@@ -176,7 +176,39 @@ _CMD_OUTPUT = [
     (re.compile(r"http_proxy"), r"10\.0\.2\.2:\d+"),
     (re.compile(r"\bzipalign\b"), r"Verification succes"),
     (re.compile(r"\bdumpsys package\b"), r"versionName=|flags=\["),
+    (re.compile(r"\blogcat\b"), r"(?m)^\d\d-\d\d \d\d:\d\d:\d\d\.\d+\s+\d+"),
 ]
+
+_PROMPT = re.compile(r"(?m)^\S* ?\$ (.+)$")
+_SEP = {"|", "||", "&&", ";"}
+
+
+def _cmd_words(cmd: str) -> list[str]:
+    """The words of a step's first command, the part a learner has to type.
+
+    Shell plumbing (`$(...)`, redirects) is dropped so a learner's equivalent
+    spelling still counts."""
+    words: list[str] = []
+    for w in cmd.split():
+        if w in _SEP:
+            break
+        w = w.strip("'\"")
+        if not w or any(c in w for c in "$()<>`[]*\\^\"'") or w.startswith("2>"):
+            continue
+        words.append(w)
+    return words
+
+
+def ran(cmd: str, transcript: str) -> bool:
+    """Did the learner run this command (in any argument order) in the terminal?"""
+    words = _cmd_words(cmd)
+    if not words:
+        return False
+    for line in _PROMPT.findall(transcript):
+        typed = set(line.replace("'", " ").replace('"', " ").split())
+        if all(w in typed for w in words):
+            return True
+    return False
 
 
 def _implied_check(cmd: str | None) -> dict | None:
@@ -185,7 +217,7 @@ def _implied_check(cmd: str | None) -> dict | None:
     for rx, out in _CMD_OUTPUT:
         if rx.search(cmd):
             return {"type": "terminal", "output": out}
-    return None
+    return {"type": "ran", "cmd": cmd}
 
 
 def evaluate(
@@ -242,6 +274,8 @@ def evaluate(
                 done = bool(re.search(r"PID\s+Name", term()))
             elif kind == "solved":
                 done = solved
+            elif kind == "ran":
+                done = ran(str(chk.get("cmd") or ""), term())
             elif kind == "terminal":
                 # output: regex over what the terminal printed (commands echo too).
                 # answer: the learner's own seeded answer appeared, i.e. they
