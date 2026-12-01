@@ -65,3 +65,22 @@ def test_scripted_traffic_is_tagged_for_canned_responses():
     raw = "POST /v1/login HTTP/1.1\nHost: api.vaultbank.example\n\nx=1"
     assert "X-MASDojo-Scripted: 1" in proxy_form(raw, scripted=True)
     assert "X-MASDojo-Scripted" not in proxy_form(raw)
+
+
+def test_a_wrong_value_says_why_without_the_answer():
+    import base64
+    from runner.graders import why_wrong
+
+    exp = "MASDOJO{l4b_r34dy_a2a71787dd42}"
+    cases = {
+        exp.lower(): "capitalisation",
+        base64.b64encode(exp.encode()).decode(): "still encoded",
+        f"the flag is {exp}": "extra text",
+        exp[:12]: "only part",
+        "MASDOJO{someone_elses}": "Right format",
+        "nope": "not the value",
+    }
+    for sub, why in cases.items():
+        msg = why_wrong(sub, exp)
+        assert why in msg, (sub, msg)
+        assert exp not in msg

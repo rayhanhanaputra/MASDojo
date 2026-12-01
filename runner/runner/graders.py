@@ -60,6 +60,36 @@ def _submitted(ctx: GradingContext) -> str:
     return ""
 
 
+def why_wrong(submitted: str, expected: str) -> str:
+    """Why a submitted value is not the answer, without giving the answer away."""
+    import base64
+    import binascii
+
+    sub, exp = submitted.strip(), expected.strip()
+    if not sub:
+        return "Nothing was submitted."
+    if sub.lower() == exp.lower() or "".join(sub.split()) == "".join(exp.split()):
+        return "Almost: it is the right value with different capitalisation or spacing. Submit it exactly."
+    for decode in (base64.b64decode, base64.urlsafe_b64decode, bytes.fromhex):
+        try:
+            raw = decode(sub + "=" * (-len(sub) % 4) if decode is not bytes.fromhex else sub)
+            if raw.decode("utf-8", "ignore").strip() == exp:
+                return "That is the value still encoded. Decode it and submit the result."
+        except (ValueError, binascii.Error):
+            pass
+    if exp in sub:
+        return "The value is in there, with extra text around it. Submit only the value."
+    if len(sub) >= 4 and sub in exp:
+        return "That is only part of the value. Submit all of it."
+    prefix = exp.split("{", 1)[0] + "{" if "{" in exp else exp[:6]
+    if prefix and sub.startswith(prefix) and len(prefix) >= 4:
+        return (
+            "Right format, wrong value. Every learner's value is different: take it from your own "
+            "lab (your device, traffic and files), not from someone else's."
+        )
+    return "That is not the value from your lab. Check where this lab hides it and try again."
+
+
 def _expected(ctx: GradingContext, fields: tuple[str, ...]) -> str:
     data = ctx.artifacts.expected()
     for field in fields:
@@ -86,8 +116,8 @@ def grade_comparison(
         )
     ok = constant_time_equals(submitted, expected)
     return GradeResult.from_checks(
-        [Check(check_name, ok, "exact match" if ok else "submitted value did not match")],
-        "Accepted." if ok else "Rejected: the submitted value is not correct.",
+        [Check(check_name, ok, "exact match" if ok else why_wrong(submitted, expected))],
+        "Accepted." if ok else why_wrong(submitted, expected),
     )
 
 
@@ -136,7 +166,7 @@ def grade_recovered(ctx: GradingContext) -> GradeResult:
         Check(
             "recovered value is correct",
             matches,
-            "exact match" if matches else "submitted value did not match the expected answer",
+            "exact match" if matches else why_wrong(submitted, expected),
         )
     ]
 
@@ -196,7 +226,7 @@ def grade_seeded_recovered(ctx: GradingContext) -> GradeResult:
         Check(
             "recovered value is correct (for your seeded target)",
             matches,
-            "matches your target's value" if matches else "not the value in your artifact",
+            "matches your target's value" if matches else why_wrong(submitted, expected),
         )
     ]
     files = spec.get("files", {}) or {}
@@ -216,7 +246,7 @@ def grade_seeded_recovered(ctx: GradingContext) -> GradeResult:
         (
             "Technique applied: you recovered your target's own secret."
             if passed
-            else "That is not the secret embedded in your seeded artifact — extract it from your files."
+            else why_wrong(submitted, expected)
         ),
         evidence_items=[
             EvidenceItem(
@@ -518,10 +548,26 @@ def _grade_frida_delta(ctx: GradingContext, spec: dict, expected: dict, script: 
         + (
             "the app was not gating at baseline (cannot attribute a bypass to your hook). "
             if not baseline_gated
-            else "your hook did not defeat the guard. "
+            else "your hook did not defeat the guard. " + _hook_diagnosis(spec, script)
         )
     )
     return GradeResult.from_checks(checks, evidence, evidence_items=items)
+
+
+def _hook_diagnosis(spec: dict, script: str) -> str:
+    """A pointer for a hook that loaded but didn't open the gate."""
+    method = str(spec.get("method") or "")
+    cls = str(spec.get("class") or "").rsplit(".", 1)[-1]
+    if method and method not in script:
+        return f"Your script never touches `{method}`; that is where {cls} returns its verdict."
+    if "implementation" not in script:
+        return f"Your script mentions `{method}` but never replaces its implementation."
+    returns = spec.get("returns")
+    hint = f" (the gate opens when it returns `{returns}`)" if returns else ""
+    return (
+        f"The hook on `{method}` loaded, but the gate still locked. Check what your replacement "
+        f"returns{hint}, and that it is in place before the screen opens: spawn the app with it."
+    )
 
 
 def grade_patch_assert(ctx: GradingContext) -> GradeResult:

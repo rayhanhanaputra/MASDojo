@@ -51,6 +51,7 @@ export const api = {
   listTasks: () => request<TaskSummary[]>("/tasks"),
   getTask: (id: string) => request<TaskDetail>(`/tasks/${id}`),
   skillMap: () => request<SkillMap>("/pathway/skill-map"),
+  revealedHints: (id: string) => request<HintResponse[]>(`/tasks/${id}/hints`),
   revealHint: (id: string, tier: number) =>
     request<HintResponse>(`/tasks/${id}/hints/${tier}`, { method: "POST" }),
 

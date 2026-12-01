@@ -155,6 +155,7 @@ export interface TaskDetail extends TaskSummary {
   objective: string;
   submission_schema: Record<string, unknown>;
   hint_count: number;
+  hint_tier_used: number;
 }
 
 export interface SkillNode {

@@ -54,9 +54,15 @@ def get_task(
     task = db.get(Task, task_id)
     if not task or (not task.is_published and not has_min_role(user, "instructor")):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Task not found")
+    progress = (
+        db.scalar(select(Progress).where(Progress.user_id == user.id, Progress.task_id == task_id))
+        if user is not None
+        else None
+    )
     return TaskDetail(
         **{c.name: getattr(task, c.name) for c in Task.__table__.columns if c.name != "hints"},
         hint_count=_hint_count(task),
+        hint_tier_used=min(progress.max_hint_tier, 3) if progress else 0,
     )
 
 
@@ -155,6 +161,25 @@ def get_artifact(
     if not (target == root or str(target).startswith(str(root) + os.sep)) or not target.is_file():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Artifact not found")
     return Response(content=target.read_bytes(), media_type="text/plain; charset=utf-8")
+
+
+@router.get("/{task_id}/hints", response_model=list[HintResponse])
+def revealed_hints(
+    task_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[HintResponse]:
+    """The hint tiers this learner already revealed (re-reading them is free)."""
+    task = db.get(Task, task_id)
+    if not task:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Task not found")
+    progress = db.scalar(select(Progress).where(Progress.user_id == user.id, Progress.task_id == task_id))
+    upto = min(progress.max_hint_tier, 3) if progress else 0
+    return [
+        HintResponse(tier=t, content=task.hints[HINT_KEYS[t]], source="static", is_solution=False)
+        for t in range(1, upto + 1)
+        if task.hints.get(HINT_KEYS[t])
+    ]
 
 
 @router.post("/{task_id}/hints/{tier}", response_model=HintResponse)

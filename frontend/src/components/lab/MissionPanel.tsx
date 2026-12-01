@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { LabMission, LabStep, TaskDetail } from "../../api/types";
 import { RichText } from "../ui";
+import { StuckHelp } from "./StuckHelp";
 
 export type Tool = "device" | "terminal" | "proxy" | "files";
 
@@ -95,6 +96,9 @@ export function MissionPanel({
           ))}
         </ol>
 
+        {steps.length > 0 && task.hint_count > 0 && (
+          <StuckHelp key={task.id} taskId={task.id} used={task.hint_tier_used ?? 0} available={task.hint_count} />
+        )}
       </div>
 
       {/* Submit stays in reach, whatever step you're on. */}

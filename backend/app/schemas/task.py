@@ -32,6 +32,8 @@ class TaskDetail(TaskSummary):
     submission_schema: dict
     # Number of available canned hint tiers (1..3); solution is gated separately.
     hint_count: int
+    # The highest hint tier this learner already revealed (0 = none).
+    hint_tier_used: int = 0
 
 
 class SkillNode(BaseModel):
