@@ -173,6 +173,7 @@ def terminal_text(session_id: int) -> str:
 
 # ── what the learner actually did in this lab session ───────────────────────
 
+DONE = "masdojo:lab:done:{session}"  # step titles already ticked this session
 TOUCHED = "masdojo:lab:touched:{session}"  # the learner used the device screen
 VIEWED = "masdojo:lab:viewed:{session}"  # flow ids the learner opened in History
 
@@ -194,3 +195,17 @@ def mark_viewed(session_id: int, flow_id: int) -> None:
 
 def viewed(session_id: int) -> set[int]:
     return {int(x) for x in get_redis().smembers(VIEWED.format(session=session_id))}
+
+
+def keep_done(session_id: int, now_done: set[str]) -> set[str]:
+    """Steps ticked so far in this lab session, including `now_done`.
+
+    A tick never goes away: its evidence can (the terminal transcript is
+    bounded, the learner can clear the proxy history or leave the app), but
+    the learner still did the step."""
+    r = get_redis()
+    key = DONE.format(session=session_id)
+    if now_done:
+        r.sadd(key, *now_done)
+    r.expire(key, 12 * 3600)
+    return set(r.smembers(key))

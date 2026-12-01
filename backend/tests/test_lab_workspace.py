@@ -182,3 +182,26 @@ def test_steps_tick_however_the_learner_does_the_work():
     ans = [{"title": "a", "check": {"type": "terminal", "answer": True}}]
     assert L.evaluate(ans, 0, True, None, terminal=lambda: "", answer=lambda: "X")[0]["done"]
     assert not L.evaluate(ans, 0, False, None, terminal=lambda: "", answer=lambda: "X")[0]["done"]
+
+
+def test_a_ticked_step_stays_ticked_when_its_evidence_is_gone(monkeypatch):
+    from app.services import lab_bridge
+
+    class R:
+        sets: dict = {}
+
+        def sadd(self, k, *v):
+            self.sets.setdefault(k, set()).update(v)
+
+        def smembers(self, k):
+            return set(self.sets.get(k, set()))
+
+        def expire(self, *a):
+            pass
+
+    monkeypatch.setattr(lab_bridge, "get_redis", lambda: R())
+    assert lab_bridge.keep_done(7, {"adb sees the device"}) == {"adb sees the device"}
+    # later the transcript was trimmed: nothing is evidenced now, the tick stays
+    assert lab_bridge.keep_done(7, set()) == {"adb sees the device"}
+    # another lab session starts clean
+    assert lab_bridge.keep_done(8, set()) == set()

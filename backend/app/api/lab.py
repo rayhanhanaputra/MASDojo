@@ -226,19 +226,25 @@ def mission_steps(
         and passed.filter(Submission.created_at >= s.created_at).first() is not None
     )
     live = s is not None and s.task_id == task_id
+    steps = lab_steps.evaluate(
+        doc["steps"],
+        since,
+        solved_now,
+        probe,
+        touched=live and lab_bridge.touched(s.id),
+        viewed=lab_bridge.viewed(s.id) if live else set(),
+        terminal=(lambda: lab_bridge.terminal_text(s.id)) if live else None,
+        answer=lambda: _learner_answer(user.id, task_id),
+    )
+    if live:
+        # Progress only moves forward within a lab session.
+        kept = lab_bridge.keep_done(s.id, {x["title"] for x in steps if x["auto"] and x["done"]})
+        for x in steps:
+            x["done"] = x["done"] or (x["auto"] and x["title"] in kept)
     return {
         "chapter": chapter_for(task_id),
         "briefing": doc["briefing"],
-        "steps": lab_steps.evaluate(
-            doc["steps"],
-            since,
-            solved_now,
-            probe,
-            touched=live and lab_bridge.touched(s.id),
-            viewed=lab_bridge.viewed(s.id) if live else set(),
-            terminal=(lambda: lab_bridge.terminal_text(s.id)) if s is not None and s.task_id == task_id else None,
-            answer=lambda: _learner_answer(user.id, task_id),
-        ),
+        "steps": steps,
         "solved": solved,
     }
 
