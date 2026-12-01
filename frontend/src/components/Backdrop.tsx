@@ -32,7 +32,7 @@ export function Backdrop() {
     // painted once, never repainted on scroll or navigation.
     <div
       aria-hidden
-      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden print:hidden"
       style={{
         transform: "translateZ(0)",
         contain: "strict",

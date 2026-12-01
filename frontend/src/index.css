@@ -86,6 +86,17 @@
   ::-webkit-scrollbar-thumb:hover {
     background: theme("colors.ink.300");
   }
+  @media print {
+    html,
+    body,
+    #root {
+      background: #fff !important;
+      height: auto;
+    }
+    @page {
+      margin: 16mm;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

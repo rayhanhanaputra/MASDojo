@@ -59,6 +59,8 @@ class ModuleInfo(BaseModel):
     name: str
     story: str
     tasks: list[str] = []
+    # Each task's place in the story (task id -> beat).
+    beats: dict[str, str] = {}
 
 
 class SkillMap(BaseModel):

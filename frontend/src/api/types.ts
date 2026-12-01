@@ -179,6 +179,8 @@ export interface ModuleInfo {
   story: string;
   /** Task ids in story order. */
   tasks: string[];
+  /** Each task's place in the story. */
+  beats: Record<string, string>;
 }
 
 export interface SkillMap {

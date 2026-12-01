@@ -27,6 +27,7 @@ def load_curriculum() -> dict:
                 "name": str(m.get("name", "")),
                 "story": " ".join(str(m.get("story", "")).split()),
                 "tasks": [str(t) for t in m.get("tasks") or []],
+                "beats": {str(k): " ".join(str(v).split()) for k, v in (m.get("beats") or {}).items()},
             }
             for m in doc.get("modules") or []
             if "id" in m

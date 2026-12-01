@@ -5,6 +5,7 @@ import { Backdrop } from "./Backdrop";
 
 const BASE_NAV = [
   { to: "/", label: "Skill map", end: true },
+  { to: "/report", label: "Report" },
   { to: "/profile", label: "Profile" },
   { to: "/settings", label: "Settings" },
 ];
@@ -32,7 +33,7 @@ export function Layout() {
   return (
     <div className="relative isolate flex min-h-full flex-col">
       <Backdrop />
-      <header className="sticky top-0 z-20 border-b border-white/[0.06] bg-ink-950/95">
+      <header className="sticky top-0 z-20 border-b print:hidden border-white/[0.06] bg-ink-950/95">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-2.5">
           <Link to="/" className="rounded-md" aria-label="MASDojo home">
             <Wordmark size="sm" />
@@ -69,7 +70,7 @@ export function Layout() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-16 pt-10">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-16 pt-10 print:p-0">
         <Outlet />
       </main>
     </div>

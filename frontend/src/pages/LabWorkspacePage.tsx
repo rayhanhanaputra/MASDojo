@@ -211,6 +211,11 @@ export function LabWorkspacePage() {
               <span className="tabular-nums text-zinc-500">
                 {at + 1}/{order.length}
               </span>
+              {!nextId && solved && (
+                <Link to="/report" className="btn-primary btn-sm ml-1">
+                  Engagement done: open your report →
+                </Link>
+              )}
               {nextId && (
                 <button
                   className={solved ? "btn-primary btn-sm ml-1" : "rounded px-2 py-1 text-zinc-400 hover:bg-ink-700 hover:text-zinc-100"}

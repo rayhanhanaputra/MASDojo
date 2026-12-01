@@ -52,6 +52,11 @@ export function DashboardPage() {
               <a href="#curriculum" className="rounded-md px-4 py-2.5 text-sm text-zinc-400 transition-colors hover:text-zinc-100">
                 See the plan ↓
               </a>
+              {solved.length > 0 && (
+                <Link to="/report" className="rounded-md px-4 py-2.5 text-sm text-zinc-400 transition-colors hover:text-zinc-100">
+                  Your report ({solved.length})
+                </Link>
+              )}
             </div>
           )}
         </div>
