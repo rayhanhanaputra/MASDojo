@@ -198,3 +198,13 @@ def end(db: Session, user: User) -> bool:
     _teardown(s.id)
     logger.info("lab session {} ended for user {}", s.id, user.id)
     return True
+
+
+def extend(db: Session, user: User) -> LabSession | None:
+    """Give the live session a fresh lifetime (from now); None if there is none."""
+    s = get_active(db, user)
+    if s is None:
+        return None
+    s.expires_at = _now() + timedelta(minutes=instance_config.get_config(db).lab_session_ttl_min)
+    db.commit()
+    return s

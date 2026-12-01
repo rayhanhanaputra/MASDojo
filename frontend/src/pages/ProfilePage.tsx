@@ -27,16 +27,7 @@ export function ProfilePage() {
     <div className="space-y-6">
       <PageHeader
         title={stats.display_name}
-        subtitle="Your mastery across the curriculum."
-        aside={
-          <div className="text-right">
-            <p className="eyebrow">curriculum</p>
-            <p className="font-mono text-2xl font-bold text-phosphor">
-              {overall}
-              <span className="text-sm font-medium text-zinc-500">%</span>
-            </p>
-          </div>
-        }
+        subtitle={`${overall}% of the curriculum done.`}
       />
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -69,14 +60,17 @@ export function ProfilePage() {
                   </span>
                   <span className="text-xs text-zinc-400">
                     <span className="text-zinc-200">{d.tasks_passed}</span>/{d.tasks_total}
-                    <span className="mx-2 text-zinc-600">·</span>avg {d.avg_score} pts
-                    <span className="mx-2 text-zinc-600">·</span>max diff {d.highest_difficulty_cleared}/5
+                    {d.tasks_passed > 0 && (
+                      <>
+                        <span className="mx-2 text-zinc-600">·</span>avg {d.avg_score} pts
+                      </>
+                    )}
                   </span>
                 </div>
                 <div className="relative h-2 overflow-hidden rounded-full bg-ink-600" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${d.domain} ${pct}%`}>
                   <div
                     className={`h-full rounded-full transition-[width] duration-700 ${
-                      done ? "bg-phosphor shadow-[0_0_10px_rgba(57,255,139,0.6)]" : "bg-gradient-to-r from-phosphor-dim to-phosphor/80"
+                      done ? "bg-phosphor" : "bg-gradient-to-r from-phosphor-dim to-phosphor/80"
                     }`}
                     style={{ width: `${pct}%` }}
                   />

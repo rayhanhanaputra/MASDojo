@@ -31,6 +31,7 @@ export function LabWorkspacePage() {
   const termRef = useRef<TerminalHandle | null>(null);
   const pollRef = useRef<number | null>(null);
   const [map, setMap] = useState<SkillMap | null>(null);
+  const [ended, setEnded] = useState(false);
 
   useEffect(() => {
     api.skillMap().then(setMap).catch(() => undefined);
@@ -190,7 +191,8 @@ export function LabWorkspacePage() {
       : { ok: true, text: "Ready" };
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-ink-950 text-zinc-200">
+    <div className="relative flex h-screen flex-col overflow-hidden bg-ink-950 text-zinc-200">
+      {ended && <SessionEnded onRestart={() => window.location.reload()} />}
       <header className="flex items-center gap-3 border-b border-ink-500/60 bg-ink-900 px-4 py-2">
         <Link to="/" className="text-sm text-zinc-500 hover:text-zinc-100" title="Back to the skill map">
           ←
@@ -243,7 +245,7 @@ export function LabWorkspacePage() {
             />
             {health.text}
           </span>
-          <Countdown expires={status?.session.expires_at} />
+          <Countdown expires={status?.session.expires_at} onExpired={() => setEnded(true)} />
           <button className="btn-ghost btn-sm" onClick={endLab}>
             End lab
           </button>
@@ -334,20 +336,70 @@ function TabBtn({ active, onClick, children }: { active: boolean; onClick: () =>
   );
 }
 
-function Countdown({ expires }: { expires?: string }) {
+function Countdown({ expires, onExpired }: { expires?: string; onExpired: () => void }) {
   const [now, setNow] = useState(Date.now());
+  const [until, setUntil] = useState<string | undefined>(expires);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setUntil(expires), [expires]);
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(t);
   }, []);
-  if (!expires) return null;
-  const left = Math.max(0, new Date(expires).getTime() - now);
+  const left = until ? Math.max(0, new Date(until).getTime() - now) : null;
+  useEffect(() => {
+    if (left === 0) onExpired();
+  }, [left === 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (left === null) return null;
   const m = Math.floor(left / 60000);
   const s = Math.floor((left % 60000) / 1000);
+  const low = left < 10 * 60000;
   return (
-    <span className="font-mono text-xs tabular-nums text-zinc-500" title="lab session time left">
-      {m}:{s.toString().padStart(2, "0")}
+    <span className="flex items-center gap-2">
+      <span
+        className={`font-mono text-xs tabular-nums ${low ? "text-signal-amber" : "text-zinc-500"}`}
+        title="lab session time left"
+      >
+        {m}:{s.toString().padStart(2, "0")}
+      </span>
+      {low && left > 0 && (
+        <button
+          className="text-xs text-signal-amber hover:underline disabled:opacity-50"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              setUntil((await api.labExtendSession()).expires_at);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Extend
+        </button>
+      )}
     </span>
+  );
+}
+
+function SessionEnded({ onRestart }: { onRestart: () => void }) {
+  return (
+    <div className="absolute inset-0 z-30 grid place-items-center bg-ink-950/95 p-6">
+      <div className="max-w-sm text-center">
+        <h2 className="text-lg font-medium text-zinc-50">Lab session ended</h2>
+        <p className="mt-2 text-sm text-zinc-400">
+          The time ran out and the device was released. Your files are still in your workspace; the lab starts again
+          from a fresh device.
+        </p>
+        <div className="mt-5 flex justify-center gap-3">
+          <Link to="/" className="btn-ghost btn-sm">
+            Skill map
+          </Link>
+          <button className="btn-primary btn-sm" onClick={onRestart}>
+            Start again
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

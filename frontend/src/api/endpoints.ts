@@ -129,6 +129,7 @@ export const api = {
   // interactive lab playground
   labStartSession: (task_id: string, prepare = false) =>
     request<LabSession>("/lab/sessions", { method: "POST", body: { task_id, prepare } }),
+  labExtendSession: () => request<LabSession>("/lab/sessions/current/extend", { method: "POST" }),
   labEndSession: () => request<void>("/lab/sessions/current", { method: "DELETE" }),
   labStatus: () => request<LabStatus>("/lab/sessions/current/status"),
   labDevice: (action: "relaunch" | "reset" | "prepare") =>

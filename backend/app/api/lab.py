@@ -428,6 +428,16 @@ def current_session(
     return _view(s, db)
 
 
+@router.post("/sessions/current/extend", response_model=LabSessionView)
+def extend_session(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> LabSessionView:
+    """More time on the live lab, without losing its progress, history or terminal."""
+    _ensure_enabled(db)
+    s = lab_session.extend(db, user)
+    if s is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "the lab session has ended")
+    return _view(s, db)
+
+
 @router.delete("/sessions/current", status_code=status.HTTP_204_NO_CONTENT)
 def end_session(
     db: Session = Depends(get_db),
