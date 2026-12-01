@@ -148,3 +148,14 @@ def test_a_step_command_ticks_when_the_learner_runs_it():
     # logcat output ticks it too
     out = "12-01 09:19:00.414  6863  6863 I Tag: hello\n"
     assert lab_steps.evaluate([{"title": "x", "cmd": "adb logcat -d -s Tag"}], 0, False, None, terminal=lambda: out)[0]["done"]
+
+
+def test_a_step_command_can_be_run_piece_by_piece():
+    from app.services import lab_steps
+
+    cmd = "cat decompiled/BuildConfig.java crypto_params.txt"
+    one_by_one = "~/031 $ cat decompiled/BuildConfig.java\n...\n~/031 $ cat crypto_params.txt\n...\n"
+    assert lab_steps.ran(cmd, one_by_one)
+    assert not lab_steps.ran(cmd, "~/031 $ cat decompiled/BuildConfig.java\n")
+    inside = "~ $ adb shell\nemu64a:/ # ls -la /sdcard/Download/\n"
+    assert lab_steps.ran("adb shell ls -la /sdcard/Download/", inside)

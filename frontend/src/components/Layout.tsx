@@ -32,7 +32,7 @@ export function Layout() {
   return (
     <div className="relative isolate flex min-h-full flex-col">
       <Backdrop />
-      <header className="sticky top-0 z-20 border-b border-white/[0.06] bg-ink-950/70 backdrop-blur-md">
+      <header className="sticky top-0 z-20 border-b border-white/[0.06] bg-ink-950/95">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-2.5">
           <Link to="/" className="rounded-md" aria-label="MASDojo home">
             <Wordmark size="sm" />

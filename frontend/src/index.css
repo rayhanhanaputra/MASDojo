@@ -100,7 +100,7 @@
 @layer components {
   /* ---------- surfaces ---------- */
   .panel {
-    @apply rounded-xl border border-ink-500/70 bg-ink-800/85 bg-panel-sheen shadow-panel backdrop-blur;
+    @apply rounded-xl border border-white/[0.07] bg-ink-900;
   }
   .panel-inset {
     @apply rounded-lg border border-ink-500/50 bg-ink-900/70;

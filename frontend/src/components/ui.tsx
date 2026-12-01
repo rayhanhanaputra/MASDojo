@@ -23,12 +23,11 @@ export function Modal({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  // Portal to <body> so the dialog escapes any ancestor stacking context (our
-  // .panel uses backdrop-blur, which would otherwise trap a fixed/z-indexed
-  // child and let sibling panels paint over it).
+  // Portal to <body> so the dialog escapes any ancestor stacking context that
+  // would otherwise trap a fixed/z-indexed child.
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] grid max-h-screen place-items-center overflow-y-auto bg-ink-900/70 p-4 backdrop-blur-sm animate-rise"
+      className="fixed inset-0 z-[100] grid max-h-screen place-items-center overflow-y-auto bg-ink-950/85 p-4 animate-rise"
       role="dialog"
       aria-modal="true"
       aria-label={title}

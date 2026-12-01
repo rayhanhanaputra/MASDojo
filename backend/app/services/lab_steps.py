@@ -179,15 +179,16 @@ _CMD_OUTPUT = [
     (re.compile(r"\blogcat\b"), r"(?m)^\d\d-\d\d \d\d:\d\d:\d\d\.\d+\s+\d+"),
 ]
 
-_PROMPT = re.compile(r"(?m)^\S* ?\$ (.+)$")
+# A shell prompt line: the workstation's `~/dir $ ` and the device's `emu64a:/ # `.
+_PROMPT = re.compile(r"(?m)^(?:[~/]\S* \$|\S+:/\S* #) (.+)$")
 _SEP = {"|", "||", "&&", ";"}
 
 
 def _cmd_words(cmd: str) -> list[str]:
     """The words of a step's first command, the part a learner has to type.
 
-    Shell plumbing (`$(...)`, redirects) is dropped so a learner's equivalent
-    spelling still counts."""
+    Shell plumbing (`$(...)`, redirects, quoted patterns) is dropped so a
+    learner's equivalent spelling still counts."""
     words: list[str] = []
     for w in cmd.split():
         if w in _SEP:
@@ -200,10 +201,20 @@ def _cmd_words(cmd: str) -> list[str]:
 
 
 def ran(cmd: str, transcript: str) -> bool:
-    """Did the learner run this command (in any argument order) in the terminal?"""
+    """Did the learner run this command, in their own way?
+
+    The program has to have been run, and every argument has to show up in
+    something they ran, in any order and split over as many commands as they
+    like: `cat a b` counts as `cat a` then `cat b`, and `adb shell ls x` counts
+    as `adb shell` followed by `ls x` inside the device shell."""
     words = _cmd_words(cmd)
     if not words:
         return False
+    lines = [set(l.replace("'", " ").replace('"', " ").split()) for l in _PROMPT.findall(transcript)]
+    if not any(words[0] in l for l in lines):
+        return False
+    typed = set().union(*lines) if lines else set()
+    return all(w in typed for w in words[1:])
     for line in _PROMPT.findall(transcript):
         typed = set(line.replace("'", " ").replace('"', " ").split())
         if all(w in typed for w in words):

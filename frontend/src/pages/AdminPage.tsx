@@ -1,145 +1,311 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/endpoints";
 import { useAuth } from "../auth/AuthContext";
-import type {
-  InstanceConfig,
-  LabSessionAdminView,
-  Role,
-  SystemCheckItem,
-  UserAdminView,
-} from "../api/types";
-import { ErrorText, Modal, PageHeader, Panel, Skeleton } from "../components/ui";
+import type { InstanceConfig, LabSessionAdminView, Role, SystemCheckItem, UserAdminView } from "../api/types";
+import { ErrorText, Modal, PageHeader, Skeleton } from "../components/ui";
 import { StatsModal } from "../components/StatsModal";
+import { Block, Field, Footer, Notice, Row, Section, Toggle } from "../components/settings";
 
 const ROLES: Role[] = ["learner", "instructor", "admin"];
+type Tab = "overview" | "users" | "instance";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "overview", label: "Overview" },
+  { id: "users", label: "Users" },
+  { id: "instance", label: "Instance" },
+];
 
 const STATUS_STYLE: Record<SystemCheckItem["status"], { dot: string; text: string; label: string }> = {
-  ok: { dot: "bg-phosphor", text: "text-phosphor", label: "ok" },
-  warn: { dot: "bg-signal-amber", text: "text-signal-amber", label: "warn" },
-  down: { dot: "bg-signal-red", text: "text-signal-red", label: "down" },
-  disabled: { dot: "bg-zinc-600", text: "text-zinc-500", label: "off" },
+  ok: { dot: "bg-phosphor", text: "text-phosphor", label: "OK" },
+  warn: { dot: "bg-signal-amber", text: "text-signal-amber", label: "Warning" },
+  down: { dot: "bg-signal-red", text: "text-signal-red", label: "Down" },
+  disabled: { dot: "bg-zinc-600", text: "text-zinc-500", label: "Off" },
 };
 
-function SystemHealth() {
-  const [checks, setChecks] = useState<SystemCheckItem[] | null>(null);
-  const [error, setError] = useState("");
+function componentName(c: string): string {
+  const words = c.split("_").map((w) => (w === "ai" ? "AI" : w));
+  const s = words.join(" ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
 
-  function load() {
-    api.adminSystemCheck().then(setChecks).catch((e) => setError(e.message));
-  }
+function usePolled<T>(fn: () => Promise<T>, ms: number) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState("");
+  const load = () =>
+    fn()
+      .then((d) => {
+        setData(d);
+        setError("");
+      })
+      .catch((e) => setError(e.message));
   useEffect(() => {
     load();
-    const t = window.setInterval(load, 10000);
+    const t = window.setInterval(load, ms);
     return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  return { data, error, load };
+}
+
+// ── overview ────────────────────────────────────────────────────────────────
+
+function Overview() {
+  const health = usePolled(api.adminSystemCheck, 10000);
+  const sessions = usePolled(api.adminLabSessions, 10000);
+  const checks = health.data;
+  const bad = checks?.filter((c) => c.status === "down" || c.status === "warn").length ?? 0;
 
   return (
-    <Panel className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h2 className="label mb-0">System health</h2>
-        <button className="btn-ghost btn-sm" onClick={load}>
-          Refresh
-        </button>
-      </div>
-      {error && <ErrorText>{error}</ErrorText>}
-      {!checks ? (
-        <Skeleton className="h-24 w-full" />
-      ) : (
-        <div className="grid gap-2 sm:grid-cols-2">
-          {checks.map((c) => {
-            const s = STATUS_STYLE[c.status];
-            return (
-              <div
-                key={c.component}
-                className="flex items-start gap-3 rounded-lg border border-ink-400 bg-ink-900/50 px-3 py-2.5"
-              >
-                <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${s.dot}`} />
-                <div className="min-w-0">
-                  <p className="text-sm text-zinc-100">
-                    {c.component.replace(/_/g, " ")}
-                    <span className={`ml-2 text-xs ${s.text}`}>{s.label}</span>
-                  </p>
-                  <p className="font-mono text-xs text-zinc-500">{c.detail}</p>
-                  {c.hint && c.status !== "ok" && (
-                    <p className="mt-1 font-mono text-2xs text-zinc-600">→ {c.hint}</p>
-                  )}
+    <div className="space-y-10">
+      <Section
+        title="System health"
+        description={
+          checks ? (
+            bad ? (
+              <span className="text-signal-amber">{bad === 1 ? "1 component needs" : `${bad} components need`} attention.</span>
+            ) : (
+              "Everything is running."
+            )
+          ) : (
+            "Checking…"
+          )
+        }
+      >
+        {health.error && (
+          <Block>
+            <ErrorText>{health.error}</ErrorText>
+          </Block>
+        )}
+        {!checks ? (
+          <Block>
+            <Skeleton className="h-24 w-full" />
+          </Block>
+        ) : (
+          <div className="grid divide-white/[0.06] sm:grid-cols-2 sm:divide-x [&>*:nth-child(n+3)]:border-t [&>*:nth-child(n+3)]:border-white/[0.06] max-sm:divide-y">
+            {checks.map((c) => {
+              const s = STATUS_STYLE[c.status];
+              return (
+                <div key={c.component} className="flex items-start gap-3 px-5 py-3.5">
+                  <span aria-hidden className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${s.dot}`} />
+                  <div className="min-w-0">
+                    <p className="flex items-baseline gap-2 text-sm text-zinc-100">
+                      {componentName(c.component)}
+                      <span className={`text-xs normal-case ${s.text}`}>{s.label}</span>
+                    </p>
+                    <p className="truncate font-mono text-xs text-zinc-500" title={c.detail}>
+                      {c.detail}
+                    </p>
+                    {c.hint && c.status !== "ok" && <p className="mt-1 text-xs text-zinc-400">{c.hint}</p>}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </Panel>
+              );
+            })}
+          </div>
+        )}
+        <Footer status={<span className="text-zinc-600">Refreshes every 10 s</span>}>
+          <button className="btn-ghost btn-sm" onClick={health.load}>
+            Refresh
+          </button>
+        </Footer>
+      </Section>
+
+      <Section title="Lab sessions" description="Labs open right now, one per learner.">
+        {sessions.error && (
+          <Block>
+            <ErrorText>{sessions.error}</ErrorText>
+          </Block>
+        )}
+        {!sessions.data ? (
+          <Block>
+            <Skeleton className="h-10 w-full" />
+          </Block>
+        ) : sessions.data.length === 0 ? (
+          <Block className="text-sm text-zinc-500">No open labs.</Block>
+        ) : (
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs text-zinc-500">
+              <tr>
+                <th className="px-5 py-2.5 font-normal">Learner</th>
+                <th className="px-5 py-2.5 font-normal">Lab</th>
+                <th className="px-5 py-2.5 font-normal">Device</th>
+                <th className="px-5 py-2.5 text-right font-normal">Ends</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/[0.06]">
+              {sessions.data.map((s: LabSessionAdminView) => (
+                <tr key={s.id}>
+                  <td className="px-5 py-2.5 text-zinc-200">{s.user_email}</td>
+                  <td className="px-5 py-2.5 font-mono text-xs text-zinc-400">{s.task_id}</td>
+                  <td className="px-5 py-2.5 font-mono text-xs text-phosphor">{s.device_serial ?? "none"}</td>
+                  <td className="px-5 py-2.5 text-right tabular-nums text-xs text-zinc-500">
+                    {new Date(s.expires_at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Section>
+    </div>
   );
 }
 
-function LabSessions() {
-  const [sessions, setSessions] = useState<LabSessionAdminView[] | null>(null);
-  const [error, setError] = useState("");
+// ── users ───────────────────────────────────────────────────────────────────
 
-  function load() {
-    api.adminLabSessions().then(setSessions).catch((e) => setError(e.message));
-  }
+function Users() {
+  const { user: me } = useAuth();
+  const [users, setUsers] = useState<UserAdminView[] | null>(null);
+  const [error, setError] = useState("");
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [statsUserId, setStatsUserId] = useState<number | null>(null);
+  const [query, setQuery] = useState("");
+
+  const load = () => api.adminListUsers().then(setUsers).catch((e) => setError(e.message));
   useEffect(() => {
     load();
-    const t = window.setInterval(load, 10000);
-    return () => window.clearInterval(t);
   }, []);
 
+  async function run(id: number, fn: () => Promise<unknown>) {
+    setError("");
+    setBusyId(id);
+    try {
+      await fn();
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Action failed");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const q = query.trim().toLowerCase();
+  const shown = users?.filter((u) => !q || u.email.toLowerCase().includes(q) || u.display_name.toLowerCase().includes(q));
+
   return (
-    <Panel className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h2 className="label mb-0">Active lab sessions</h2>
-        <button className="btn-ghost btn-sm" onClick={load}>
-          Refresh
-        </button>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <input className="input max-w-xs" placeholder="Search name or email" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <p className="text-xs text-zinc-500">
+          {users ? `${users.length} account${users.length === 1 ? "" : "s"}` : ""} · your own role and the last admin are protected
+        </p>
       </div>
       {error && <ErrorText>{error}</ErrorText>}
-      {!sessions ? (
-        <Skeleton className="h-12 w-full" />
-      ) : sessions.length === 0 ? (
-        <p className="text-sm text-zinc-500">No active sessions.</p>
-      ) : (
-        <ul className="divide-y divide-ink-700/50 font-mono text-xs">
-          {sessions.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <span className="text-zinc-200">{s.user_email}</span>
-              <span className="text-zinc-500">{s.task_id}</span>
-              <span className="text-phosphor">{s.device_serial ?? "placeholder shell"}</span>
-              <span className="text-zinc-600">
-                expires {new Date(s.expires_at).toLocaleTimeString()}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Panel>
+      <div className="overflow-x-auto rounded-xl border border-white/[0.07] bg-ink-900">
+        {!shown ? (
+          <div className="space-y-2 p-5">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </div>
+        ) : (
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs text-zinc-500">
+              <tr className="border-b border-white/[0.06]">
+                <th className="px-5 py-3 font-normal">User</th>
+                <th className="px-5 py-3 font-normal">Role</th>
+                <th className="px-5 py-3 font-normal">Active</th>
+                <th className="px-5 py-3 text-right font-normal" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/[0.06]">
+              {shown.map((u) => {
+                const self = u.id === me?.id;
+                const busy = busyId === u.id;
+                return (
+                  <tr key={u.id} className="hover:bg-white/[0.015]">
+                    <td className="px-5 py-3">
+                      <div className="flex items-center gap-3">
+                        <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink-700 text-xs font-medium uppercase text-zinc-300">
+                          {(u.display_name || u.email).slice(0, 1)}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-zinc-100">
+                            {u.display_name}
+                            {self && <span className="ml-2 text-xs text-phosphor">you</span>}
+                          </p>
+                          <p className="truncate text-xs text-zinc-500">{u.email}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-5 py-3">
+                      <select
+                        className="input w-32 py-1 capitalize"
+                        aria-label={`Role of ${u.display_name}`}
+                        value={u.role}
+                        disabled={busy || self}
+                        title={self ? "Another admin has to change your role" : undefined}
+                        onChange={(e) => run(u.id, () => api.adminSetRole(u.id, e.target.value as Role))}
+                      >
+                        {ROLES.map((r) => (
+                          <option key={r} value={r}>
+                            {r}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="px-5 py-3">
+                      <Toggle
+                        on={u.is_active}
+                        disabled={busy || self}
+                        label={`${u.display_name} active`}
+                        onChange={(v) => run(u.id, () => api.adminSetActive(u.id, v))}
+                      />
+                    </td>
+                    <td className="px-5 py-3">
+                      <div className="flex justify-end gap-1">
+                        <button className="rounded-md px-2.5 py-1 text-xs text-zinc-400 hover:bg-ink-700 hover:text-zinc-100" onClick={() => setStatsUserId(u.id)}>
+                          Stats
+                        </button>
+                        <button
+                          className="rounded-md px-2.5 py-1 text-xs text-zinc-500 hover:bg-signal-red/10 hover:text-signal-red disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-zinc-500"
+                          disabled={busy || self}
+                          onClick={() => window.confirm(`Delete ${u.email}? This cannot be undone.`) && run(u.id, () => api.adminDeleteUser(u.id))}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {shown.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="px-5 py-6 text-center text-sm text-zinc-500">
+                    No matches
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        )}
+      </div>
+      {statsUserId !== null && <StatsModal userId={statsUserId} onClose={() => setStatsUserId(null)} />}
+    </div>
   );
 }
 
-function InstanceSettings() {
+// ── instance ────────────────────────────────────────────────────────────────
+
+function Instance() {
   const [cfg, setCfg] = useState<InstanceConfig | null>(null);
   const [error, setError] = useState("");
-  const [ok, setOk] = useState("");
+  const [ok, setOk] = useState<{ where: string; msg: string } | null>(null);
   const [busy, setBusy] = useState(false);
   // AI fallback form
   const [provider, setProvider] = useState<"anthropic" | "openai">("openai");
   const [key, setKey] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
   const [model, setModel] = useState("");
-  // Switch-to-hosted form (provisions a real admin)
+  // mode switches
   const [showHostedForm, setShowHostedForm] = useState(false);
   const [showSoloConfirm, setShowSoloConfirm] = useState(false);
   const [adminEmail, setAdminEmail] = useState("");
   const [adminName, setAdminName] = useState("");
   const [adminPass, setAdminPass] = useState("");
-  // Device pool form (prefilled from cfg once loaded)
+  // device pool
   const [emuImage, setEmuImage] = useState("");
   const [emuSerial, setEmuSerial] = useState("");
   const [emuPort, setEmuPort] = useState(5037);
   const [emuTimeout, setEmuTimeout] = useState(180);
-  const [poolInit, setPoolInit] = useState(false);
-  // Limits & tuning form (prefilled from cfg once loaded)
+  // limits
   const [ttlMin, setTtlMin] = useState(60);
   const [memLimit, setMemLimit] = useState("512m");
   const [cpuLimit, setCpuLimit] = useState("1.5");
@@ -147,7 +313,6 @@ function InstanceSettings() {
   const [streamUrl, setStreamUrl] = useState("");
   const [gradeTimeout, setGradeTimeout] = useState(420);
   const [mentorRate, setMentorRate] = useState(30);
-  const [tuneInit, setTuneInit] = useState(false);
 
   function applyTuning(c: InstanceConfig) {
     setTtlMin(c.lab_session_ttl_min);
@@ -159,174 +324,105 @@ function InstanceSettings() {
     setMentorRate(c.mentor_rate_limit_per_hour);
   }
 
-  function load() {
+  useEffect(() => {
     api
       .adminGetSettings()
       .then((c) => {
         setCfg(c);
-        if (!poolInit) {
-          setEmuImage(c.lab_emulator_image);
-          setEmuSerial(c.lab_emulator_serial);
-          setEmuPort(c.lab_emulator_adb_port);
-          setEmuTimeout(c.lab_emulator_boot_timeout_sec);
-          setPoolInit(true);
-        }
-        if (!tuneInit) {
-          applyTuning(c);
-          setTuneInit(true);
-        }
+        setEmuImage(c.lab_emulator_image);
+        setEmuSerial(c.lab_emulator_serial);
+        setEmuPort(c.lab_emulator_adb_port);
+        setEmuTimeout(c.lab_emulator_boot_timeout_sec);
+        applyTuning(c);
       })
       .catch((e) => setError(e.message));
-  }
-  useEffect(load, []);
+  }, []);
 
-  async function act(fn: () => Promise<InstanceConfig>, okMsg: string) {
+  async function act(where: string, fn: () => Promise<InstanceConfig>, msg: string) {
     setError("");
-    setOk("");
+    setOk(null);
     setBusy(true);
     try {
-      setCfg(await fn());
-      setOk(okMsg);
+      const c = await fn();
+      setCfg(c);
+      setOk({ where, msg });
+      return c;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Action failed");
+      setOk({ where, msg: "" });
+      return null;
     } finally {
       setBusy(false);
     }
   }
 
-  // Reset only the tuning limits to their shipped defaults, then re-sync the
-  // form inputs to the values the server returns.
-  async function resetTuning() {
-    setError("");
-    setOk("");
-    setBusy(true);
-    try {
-      const c = await api.adminResetTuning();
-      setCfg(c);
-      applyTuning(c);
-      setOk("Limits reset to defaults.");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Reset failed");
-    } finally {
-      setBusy(false);
-    }
-  }
+  // Each form shows its own result in its footer.
+  const result = (where: string) =>
+    ok?.where === where ? ok.msg ? <Notice kind="ok">{ok.msg}</Notice> : error ? <Notice kind="error">{error}</Notice> : null : null;
 
-  if (!cfg) return <Skeleton className="h-32 w-full" />;
+  if (!cfg) return error ? <ErrorText>{error}</ErrorText> : <Skeleton className="h-64 w-full" />;
+
+  const hosted = !cfg.solo_mode;
 
   return (
-    <Panel className="space-y-4 border-signal-violet/25">
-      <h2 className="label mb-0">Instance settings</h2>
-
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ink-400 bg-ink-900/50 px-4 py-3">
-        <div>
-          <p className="text-sm text-zinc-100">Operating mode</p>
-          <p className="font-mono text-xs text-zinc-500">
-            {cfg.solo_mode ? "solo: no login, single local profile" : "hosted: accounts and roles"}
-          </p>
-        </div>
-        <button
-          className="btn-ghost btn-sm"
-          disabled={busy}
-          onClick={() => (cfg.solo_mode ? setShowHostedForm(true) : setShowSoloConfirm(true))}
+    <div className="space-y-10">
+      <Section title="Mode and access" description="Who can use this instance and how they sign in.">
+        <Row
+          title="Operating mode"
+          detail={cfg.solo_mode ? "Solo: one local profile, no login." : "Hosted: accounts, roles and login."}
         >
-          {cfg.solo_mode ? "Switch to hosted" : "Switch to solo"}
-        </button>
-      </div>
+          <button className="btn-ghost btn-sm" disabled={busy} onClick={() => (cfg.solo_mode ? setShowHostedForm(true) : setShowSoloConfirm(true))}>
+            {cfg.solo_mode ? "Switch to hosted" : "Switch to solo"}
+          </button>
+        </Row>
+        {hosted && (
+          <Row title="Open registration" detail={cfg.registration_open ? "Anyone can create an account." : "No new accounts."}>
+            <Toggle
+              label="Open registration"
+              on={cfg.registration_open}
+              disabled={busy}
+              onChange={(v) => act("access", () => api.adminUpdateSettings({ registration_open: v }), "Saved")}
+            />
+          </Row>
+        )}
+        {ok?.where === "access" && <Footer status={result("access")}>{null}</Footer>}
+      </Section>
 
-      {!cfg.solo_mode && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ink-400 bg-ink-900/50 px-4 py-3">
-          <div>
-            <p className="text-sm text-zinc-100">Registration</p>
-            <p className="font-mono text-xs text-zinc-500">
-              {cfg.registration_open ? "open: anyone can sign up" : "closed: no new accounts"}
-            </p>
-          </div>
-          <button
-            className="btn-ghost btn-sm"
+      <Section
+        title="Interactive lab"
+        description={cfg.solo_mode ? "The lab drives the device on this machine." : "Labs run on the runner's device pool."}
+      >
+        <Row title="Interactive lab" detail={cfg.lab_enabled ? "Learners get a live device, terminal and proxy." : "Off: no live lab."}>
+          <Toggle
+            label="Interactive lab"
+            on={cfg.lab_enabled}
             disabled={busy}
-            onClick={() =>
-              act(
-                () => api.adminUpdateSettings({ registration_open: !cfg.registration_open }),
-                "Registration updated.",
-              )
+            onChange={(v) => act("lab", () => api.adminUpdateSettings({ lab_enabled: v }), "Saved")}
+          />
+        </Row>
+        {hosted && (
+          <Row
+            title="Live devices for hosted learners"
+            detail={
+              cfg.lab_allow_device_hosted
+                ? "Sessions get a device when the KVM pool has one, otherwise static only."
+                : "Static analysis only: isolated, no device."
             }
           >
-            {cfg.registration_open ? "Close" : "Open"}
-          </button>
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ink-400 bg-ink-900/50 px-4 py-3">
-        <div>
-          <p className="text-sm text-zinc-100">
-            Interactive lab ({cfg.solo_mode ? "local device" : "remote device"})
-          </p>
-          <p className="font-mono text-xs text-zinc-500">
-            {cfg.lab_enabled
-              ? cfg.solo_mode
-                ? "enabled: terminal attaches to your own machine's device"
-                : "enabled: terminal attaches to the runner's emulator"
-              : "disabled: no live terminal"}
-          </p>
-        </div>
-        <button
-          className="btn-ghost btn-sm"
-          disabled={busy}
-          onClick={() =>
-            act(
-              () => api.adminUpdateSettings({ lab_enabled: !cfg.lab_enabled }),
-              "Lab playground updated.",
-            )
-          }
-        >
-          {cfg.lab_enabled ? "Disable" : "Enable"}
-        </button>
-      </div>
-
-      {!cfg.solo_mode && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-ink-400 bg-ink-900/50 px-4 py-3">
-          <div>
-            <p className="text-sm text-zinc-100">Lab device access (hosted)</p>
-            <p className="font-mono text-xs text-zinc-500">
-              {cfg.lab_allow_device_hosted
-                ? "allowed: sessions get a live device when the KVM pool provides one (else static)"
-                : "off: sessions are static analysis only (isolated, no device)"}
-            </p>
-          </div>
-          <button
-            className="btn-ghost btn-sm"
-            disabled={busy}
-            onClick={() =>
-              act(
-                () =>
-                  api.adminUpdateSettings({
-                    lab_allow_device_hosted: !cfg.lab_allow_device_hosted,
-                  }),
-                "Lab device access updated.",
-              )
-            }
-          >
-            {cfg.lab_allow_device_hosted ? "Disallow" : "Allow"}
-          </button>
-        </div>
-      )}
-
-      {!cfg.solo_mode && cfg.lab_allow_device_hosted && (
-        <div className="space-y-3 rounded-lg border border-ink-400 bg-ink-900/50 px-4 py-3">
-          <div>
-            <p className="text-sm text-zinc-100">Device pool (KVM)</p>
-            <p className="font-mono text-xs text-zinc-500">
-              {cfg.lab_emulator_image
-                ? `image: ${cfg.lab_emulator_image}`
-                : "no emulator image set: sessions stay static until you configure one"}
-            </p>
-          </div>
+            <Toggle
+              label="Live devices for hosted learners"
+              on={cfg.lab_allow_device_hosted}
+              disabled={busy}
+              onChange={(v) => act("lab", () => api.adminUpdateSettings({ lab_allow_device_hosted: v }), "Saved")}
+            />
+          </Row>
+        )}
+        {hosted && cfg.lab_allow_device_hosted && (
           <form
-            className="flex flex-wrap items-end gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               act(
+                "pool",
                 () =>
                   api.adminUpdateSettings({
                     lab_emulator_image: emuImage.trim(),
@@ -334,91 +430,46 @@ function InstanceSettings() {
                     lab_emulator_adb_port: emuPort,
                     lab_emulator_boot_timeout_sec: emuTimeout,
                   }),
-                "Device pool updated.",
+                "Device pool saved",
               );
             }}
           >
-            <div className="min-w-[16rem] flex-1">
-              <label className="label" htmlFor="emu-image">Emulator image (empty = pool off)</label>
-              <input id="emu-image" className="input font-mono" placeholder="budtmo/docker-android:emulator_14.0" value={emuImage} onChange={(e) => setEmuImage(e.target.value)} />
-            </div>
-            <div className="w-36">
-              <label className="label" htmlFor="emu-serial">Serial</label>
-              <input id="emu-serial" className="input font-mono" value={emuSerial} onChange={(e) => setEmuSerial(e.target.value)} />
-            </div>
-            <div className="w-24">
-              <label className="label" htmlFor="emu-port">adb port</label>
-              <input id="emu-port" className="input font-mono" type="number" min={1} max={65535} value={emuPort} onChange={(e) => setEmuPort(Number(e.target.value))} />
-            </div>
-            <div className="w-28">
-              <label className="label" htmlFor="emu-timeout">boot (s)</label>
-              <input id="emu-timeout" className="input font-mono" type="number" min={10} max={1800} value={emuTimeout} onChange={(e) => setEmuTimeout(Number(e.target.value))} />
-            </div>
-            <button className="btn-primary btn-sm" disabled={busy}>Save</button>
+            <Block className="space-y-4">
+              <div>
+                <p className="text-sm text-zinc-100">Device pool (KVM)</p>
+                <p className="mt-0.5 text-xs text-zinc-500">Needs /dev/kvm. Each session boots its own emulator on a private network.</p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_140px_100px_100px]">
+                <Field label="Emulator image" id="emu-image" hint="Empty turns the pool off.">
+                  <input id="emu-image" className="input font-mono" placeholder="budtmo/docker-android:emulator_14.0" value={emuImage} onChange={(e) => setEmuImage(e.target.value)} />
+                </Field>
+                <Field label="Serial" id="emu-serial">
+                  <input id="emu-serial" className="input font-mono" value={emuSerial} onChange={(e) => setEmuSerial(e.target.value)} />
+                </Field>
+                <Field label="adb port" id="emu-port">
+                  <input id="emu-port" className="input font-mono" type="number" min={1} max={65535} value={emuPort} onChange={(e) => setEmuPort(Number(e.target.value))} />
+                </Field>
+                <Field label="Boot (s)" id="emu-timeout">
+                  <input id="emu-timeout" className="input font-mono" type="number" min={10} max={1800} value={emuTimeout} onChange={(e) => setEmuTimeout(Number(e.target.value))} />
+                </Field>
+              </div>
+            </Block>
+            <Footer status={result("pool")}>
+              <button className="btn-primary btn-sm" disabled={busy}>
+                Save
+              </button>
+            </Footer>
           </form>
-          <p className="font-mono text-2xs text-zinc-600">
-            Needs a KVM host (/dev/kvm). The image must run an adb server on the port above. Each
-            session boots its own emulator on a private network.
-          </p>
-        </div>
-      )}
+        )}
+        {ok?.where === "lab" && <Footer status={result("lab")}>{null}</Footer>}
+      </Section>
 
-      <div className="space-y-3 rounded-lg border border-ink-400 bg-ink-900/50 px-4 py-3">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-sm text-zinc-100">AI mentor fallback</p>
-            <p className="font-mono text-xs text-zinc-500">
-              {cfg.ai_fallback_configured
-                ? `${cfg.ai_fallback_provider} · ${cfg.ai_fallback_masked} · ${cfg.ai_fallback_model ?? "default"}`
-                : "none: users must bring their own key"}
-            </p>
-          </div>
-          {cfg.ai_fallback_configured && (
-            <button
-              className="btn-ghost btn-sm text-signal-red hover:border-signal-red/60 hover:text-signal-red"
-              disabled={busy}
-              onClick={() => act(() => api.adminClearFallback(), "Fallback removed.")}
-            >
-              Remove
-            </button>
-          )}
-        </div>
+      <Section title="Limits" description="Session length, resource caps, grading timeout and mentor rate. Applied live, no redeploy.">
         <form
-          className="flex flex-wrap items-end gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             act(
-              () => api.adminSetFallback(provider, key.trim(), baseUrl.trim(), model.trim()),
-              "Fallback validated and stored (encrypted).",
-            ).then(() => setKey(""));
-          }}
-        >
-          <select className="input w-28 py-1" value={provider} onChange={(e) => setProvider(e.target.value as "anthropic" | "openai")}>
-            <option value="openai">OpenAI</option>
-            <option value="anthropic">Anthropic</option>
-          </select>
-          <input className="input w-36 font-mono" type="password" placeholder="api key" value={key} onChange={(e) => setKey(e.target.value)} />
-          <input className="input w-44 font-mono" placeholder="base URL (optional)" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
-          <input className="input w-32 font-mono" placeholder="model" value={model} onChange={(e) => setModel(e.target.value)} />
-          <button className="btn-primary btn-sm" disabled={busy || !key.trim()}>
-            Save
-          </button>
-        </form>
-      </div>
-
-      <div className="space-y-3 rounded-lg border border-ink-400 bg-ink-900/50 px-4 py-3">
-        <div>
-          <p className="text-sm text-zinc-100">Limits &amp; tuning</p>
-          <p className="font-mono text-xs text-zinc-500">
-            session lifetime, per-session resource caps, grading timeout, mentor rate — applied
-            live, no redeploy
-          </p>
-        </div>
-        <form
-          className="flex flex-wrap items-end gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            act(
+              "limits",
               () =>
                 api.adminUpdateSettings({
                   lab_session_ttl_min: ttlMin,
@@ -429,59 +480,116 @@ function InstanceSettings() {
                   grading_job_timeout_sec: gradeTimeout,
                   mentor_rate_limit_per_hour: mentorRate,
                 }),
-              "Limits updated.",
+              "Limits saved",
             );
           }}
         >
-          <div className="w-28">
-            <label className="label" htmlFor="tune-ttl">Session (min)</label>
-            <input id="tune-ttl" className="input font-mono" type="number" min={1} max={1440} value={ttlMin} onChange={(e) => setTtlMin(Number(e.target.value))} />
-          </div>
-          <div className="w-24">
-            <label className="label" htmlFor="tune-mem">Memory</label>
-            <input id="tune-mem" className="input font-mono" placeholder="512m" value={memLimit} onChange={(e) => setMemLimit(e.target.value)} />
-          </div>
-          <div className="w-20">
-            <label className="label" htmlFor="tune-cpu">CPUs</label>
-            <input id="tune-cpu" className="input font-mono" placeholder="1.5" value={cpuLimit} onChange={(e) => setCpuLimit(e.target.value)} />
-          </div>
-          <div className="w-20">
-            <label className="label" htmlFor="tune-pids">PIDs</label>
-            <input id="tune-pids" className="input font-mono" type="number" min={16} max={8192} value={pidsLimit} onChange={(e) => setPidsLimit(Number(e.target.value))} />
-          </div>
-          <div className="w-28">
-            <label className="label" htmlFor="tune-grade">Grade (s)</label>
-            <input id="tune-grade" className="input font-mono" type="number" min={30} max={3600} value={gradeTimeout} onChange={(e) => setGradeTimeout(Number(e.target.value))} />
-          </div>
-          <div className="w-28">
-            <label className="label" htmlFor="tune-mentor">Mentor/hr</label>
-            <input id="tune-mentor" className="input font-mono" type="number" min={1} max={100000} value={mentorRate} onChange={(e) => setMentorRate(Number(e.target.value))} />
-          </div>
-          <div className="min-w-[16rem] flex-1">
-            <label className="label" htmlFor="tune-stream">Visual stream URL (optional, %(serial)s)</label>
-            <input id="tune-stream" className="input font-mono" placeholder="https://stream.example/%(serial)s" value={streamUrl} onChange={(e) => setStreamUrl(e.target.value)} />
-          </div>
-          <div className="flex items-end gap-2">
-            <button className="btn-primary btn-sm" disabled={busy}>Save</button>
-            <button type="button" className="btn-ghost btn-sm" disabled={busy} onClick={resetTuning}>
+          <Block className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="Lab session (min)" id="tune-ttl">
+                <input id="tune-ttl" className="input font-mono" type="number" min={1} max={1440} value={ttlMin} onChange={(e) => setTtlMin(Number(e.target.value))} />
+              </Field>
+              <Field label="Grading timeout (s)" id="tune-grade">
+                <input id="tune-grade" className="input font-mono" type="number" min={30} max={3600} value={gradeTimeout} onChange={(e) => setGradeTimeout(Number(e.target.value))} />
+              </Field>
+              <Field label="Mentor requests / hour" id="tune-mentor">
+                <input id="tune-mentor" className="input font-mono" type="number" min={1} max={100000} value={mentorRate} onChange={(e) => setMentorRate(Number(e.target.value))} />
+              </Field>
+              <Field label="Memory per lab" id="tune-mem">
+                <input id="tune-mem" className="input font-mono" placeholder="512m" value={memLimit} onChange={(e) => setMemLimit(e.target.value)} />
+              </Field>
+              <Field label="CPUs per lab" id="tune-cpu">
+                <input id="tune-cpu" className="input font-mono" placeholder="1.5" value={cpuLimit} onChange={(e) => setCpuLimit(e.target.value)} />
+              </Field>
+              <Field label="Processes per lab" id="tune-pids">
+                <input id="tune-pids" className="input font-mono" type="number" min={16} max={8192} value={pidsLimit} onChange={(e) => setPidsLimit(Number(e.target.value))} />
+              </Field>
+            </div>
+            <Field label="Visual stream URL" id="tune-stream" hint="Optional. %(serial)s is replaced with the device serial.">
+              <input id="tune-stream" className="input font-mono" placeholder="https://stream.example/%(serial)s" value={streamUrl} onChange={(e) => setStreamUrl(e.target.value)} />
+            </Field>
+          </Block>
+          <Footer status={result("limits")}>
+            <button
+              type="button"
+              className="btn-ghost btn-sm"
+              disabled={busy}
+              onClick={async () => {
+                const c = await act("limits", () => api.adminResetTuning(), "Reset to defaults");
+                if (c) applyTuning(c);
+              }}
+            >
               Reset to defaults
             </button>
-          </div>
+            <button className="btn-primary btn-sm" disabled={busy}>
+              Save
+            </button>
+          </Footer>
         </form>
-      </div>
+      </Section>
 
-      {error && <ErrorText>{error}</ErrorText>}
-      {ok && (
-        <p className="rounded-md border border-phosphor/30 bg-phosphor/5 px-3 py-2 font-mono text-xs text-phosphor" role="status">
-          {ok}
-        </p>
-      )}
+      <Section title="AI mentor fallback" description="A shared key for learners who don't bring their own. Without one, the mentor needs a personal key.">
+        <Row
+          title={cfg.ai_fallback_configured ? "Fallback key active" : "No fallback key"}
+          detail={
+            cfg.ai_fallback_configured ? (
+              <span className="font-mono">
+                {cfg.ai_fallback_provider} · {cfg.ai_fallback_masked} · {cfg.ai_fallback_model ?? "default model"}
+              </span>
+            ) : (
+              "Learners must bring their own key."
+            )
+          }
+        >
+          {cfg.ai_fallback_configured && (
+            <button
+              className="btn-ghost btn-sm hover:border-signal-red/60 hover:bg-signal-red/5 hover:text-signal-red"
+              disabled={busy}
+              onClick={() => act("ai", () => api.adminClearFallback(), "Fallback removed")}
+            >
+              Remove
+            </button>
+          )}
+        </Row>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            act("ai", () => api.adminSetFallback(provider, key.trim(), baseUrl.trim(), model.trim()), "Fallback checked and saved").then(
+              (c) => c && setKey(""),
+            );
+          }}
+        >
+          <Block>
+            <div className="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)]">
+              <Field label="Provider" id="fb-provider">
+                <select id="fb-provider" className="input" value={provider} onChange={(e) => setProvider(e.target.value as "anthropic" | "openai")}>
+                  <option value="openai">OpenAI</option>
+                  <option value="anthropic">Anthropic</option>
+                </select>
+              </Field>
+              <Field label="API key" id="fb-key">
+                <input id="fb-key" className="input font-mono" type="password" autoComplete="off" placeholder="sk-…" value={key} onChange={(e) => setKey(e.target.value)} />
+              </Field>
+              <Field label="Model" id="fb-model">
+                <input id="fb-model" className="input font-mono" placeholder="default" value={model} onChange={(e) => setModel(e.target.value)} />
+              </Field>
+              <Field label="Base URL" id="fb-base" hint="Optional. Blank uses the official API.">
+                <input id="fb-base" className="input font-mono" placeholder="https://host/v1" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
+              </Field>
+            </div>
+          </Block>
+          <Footer status={result("ai")}>
+            <button className="btn-primary btn-sm" disabled={busy || !key.trim()}>
+              Check and save
+            </button>
+          </Footer>
+        </form>
+      </Section>
 
       {showHostedForm && (
         <Modal title="Switch to hosted mode" onClose={() => setShowHostedForm(false)}>
           <p className="text-sm text-zinc-400">
-            Hosted mode requires login. Create the admin account you will sign in with, or the
-            instance would have no reachable admin.
+            Hosted mode needs a login. Create the admin account you will sign in with, or nobody could administer the instance.
           </p>
           <form
             className="space-y-3"
@@ -489,9 +597,8 @@ function InstanceSettings() {
               e.preventDefault();
               setError("");
               setBusy(true);
-              // On success, hard-navigate to the login screen: the mode change
-              // only takes effect on a fresh bootstrap (re-reads /config), and
-              // this session has no token for the now-hosted instance.
+              // The mode change takes effect on a fresh bootstrap (re-reads /config),
+              // and this session has no token for the now-hosted instance.
               api
                 .adminSwitchToHosted(adminEmail.trim(), adminName.trim(), adminPass)
                 .then(() => window.location.assign("/login"))
@@ -501,22 +608,18 @@ function InstanceSettings() {
                 });
             }}
           >
-            <div>
-              <label className="label" htmlFor="adm-email">Admin email</label>
+            <Field label="Admin email" id="adm-email">
               <input id="adm-email" className="input" type="email" required value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} />
-            </div>
-            <div>
-              <label className="label" htmlFor="adm-name">Display name</label>
+            </Field>
+            <Field label="Display name" id="adm-name">
               <input id="adm-name" className="input" required value={adminName} onChange={(e) => setAdminName(e.target.value)} />
-            </div>
-            <div>
-              <label className="label" htmlFor="adm-pass">Password</label>
+            </Field>
+            <Field label="Password" id="adm-pass" hint="At least 8 characters.">
               <input id="adm-pass" className="input font-mono" type="password" required minLength={8} value={adminPass} onChange={(e) => setAdminPass(e.target.value)} />
-              <p className="mt-1 font-mono text-2xs text-zinc-600">at least 8 characters</p>
-            </div>
+            </Field>
             {error && <ErrorText>{error}</ErrorText>}
             <button className="btn-primary w-full" disabled={busy}>
-              {busy ? "switching…" : "Create admin and switch to hosted"}
+              {busy ? "Switching…" : "Create admin and switch"}
             </button>
           </form>
         </Modal>
@@ -525,8 +628,7 @@ function InstanceSettings() {
       {showSoloConfirm && (
         <Modal title="Switch to solo mode" onClose={() => setShowSoloConfirm(false)}>
           <p className="text-sm text-zinc-400">
-            Solo mode collapses the app to a single local profile with no login. Existing accounts
-            stay in the database but are not used while solo mode is on.
+            Solo mode turns the app into one local profile with no login. Existing accounts stay in the database but aren't used.
           </p>
           {error && <ErrorText>{error}</ErrorText>}
           <div className="flex justify-end gap-2">
@@ -539,8 +641,6 @@ function InstanceSettings() {
               onClick={() => {
                 setError("");
                 setBusy(true);
-                // Reload into the curriculum: solo mode re-bootstraps with the
-                // single local profile (no login) on a fresh page load.
                 api
                   .adminSwitchToSolo()
                   .then(() => window.location.assign("/"))
@@ -555,136 +655,52 @@ function InstanceSettings() {
           </div>
         </Modal>
       )}
-    </Panel>
+    </div>
   );
 }
 
+// ── page ────────────────────────────────────────────────────────────────────
+
 export function AdminPage() {
-  const { user: me } = useAuth();
-  const [users, setUsers] = useState<UserAdminView[] | null>(null);
-  const [error, setError] = useState("");
-  const [busyId, setBusyId] = useState<number | null>(null);
-  const [statsUserId, setStatsUserId] = useState<number | null>(null);
+  const fromHash = (): Tab => {
+    const h = window.location.hash.slice(1) as Tab;
+    return TABS.some((t) => t.id === h) ? h : "overview";
+  };
+  const [tab, setTab] = useState<Tab>(fromHash);
+  useEffect(() => {
+    const on = () => setTab(fromHash());
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
 
-  function load() {
-    api.adminListUsers().then(setUsers).catch((e) => setError(e.message));
+  function pick(t: Tab) {
+    setTab(t);
+    window.history.replaceState(null, "", `#${t}`);
   }
-  useEffect(load, []);
-
-  async function run(id: number, fn: () => Promise<unknown>) {
-    setError("");
-    setBusyId(id);
-    try {
-      await fn();
-      load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Action failed");
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  if (!users)
-    return (
-      <div className="mx-auto max-w-4xl space-y-6" role="status" aria-label="loading users">
-        <Skeleton className="h-7 w-40" />
-        <div className="panel space-y-3 p-5">
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-        </div>
-      </div>
-    );
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <PageHeader
-        title="Users"
-        subtitle="Manage accounts and roles. Learners solve tasks; instructors manage the task catalog; admins manage users. You can't lock yourself out: your own admin role and the last admin are protected."
-      />
-      {error && <ErrorText>{error}</ErrorText>}
-
-      <SystemHealth />
-
-      <LabSessions />
-
-      <InstanceSettings />
-
-      <Panel className="overflow-x-auto p-0">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-ink-500/60 text-left text-xs text-zinc-500">
-              <th className="px-4 py-3">User</th>
-              <th className="px-4 py-3">Role</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => {
-              const self = u.id === me?.id;
-              const busy = busyId === u.id;
-              return (
-                <tr key={u.id} className="border-b border-ink-700/50 last:border-0">
-                  <td className="px-4 py-3">
-                    <div className="text-zinc-100">
-                      {u.display_name}
-                      {self && <span className="ml-2 font-mono text-2xs text-phosphor">you</span>}
-                    </div>
-                    <div className="font-mono text-xs text-zinc-500">{u.email}</div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <select
-                      className="input w-32 py-1"
-                      value={u.role}
-                      disabled={busy || self}
-                      title={self ? "Use another admin to change your own role" : undefined}
-                      onChange={(e) => run(u.id, () => api.adminSetRole(u.id, e.target.value as Role))}
-                    >
-                      {ROLES.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`font-mono text-xs ${u.is_active ? "text-phosphor" : "text-zinc-500"}`}
-                    >
-                      {u.is_active ? "active" : "disabled"}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex justify-end gap-2">
-                      <button className="btn-ghost btn-sm" onClick={() => setStatsUserId(u.id)}>
-                        Stats
-                      </button>
-                      <button
-                        className="btn-ghost btn-sm"
-                        disabled={busy || self}
-                        onClick={() => run(u.id, () => api.adminSetActive(u.id, !u.is_active))}
-                      >
-                        {u.is_active ? "Disable" : "Enable"}
-                      </button>
-                      <button
-                        className="btn-ghost btn-sm text-signal-red hover:border-signal-red/60 hover:bg-signal-red/5 hover:text-signal-red"
-                        disabled={busy || self}
-                        onClick={() => run(u.id, () => api.adminDeleteUser(u.id))}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </Panel>
-
-      {statsUserId !== null && (
-        <StatsModal userId={statsUserId} onClose={() => setStatsUserId(null)} />
-      )}
+    <div className="mx-auto max-w-5xl space-y-8">
+      <div className="space-y-5">
+        <PageHeader title="Admin" />
+        <nav className="flex gap-1 border-b border-white/[0.06]" role="tablist" aria-label="Admin sections">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => pick(t.id)}
+              className={`-mb-px border-b-2 px-3 pb-2.5 text-sm transition-colors ${
+                tab === t.id ? "border-phosphor text-zinc-50" : "border-transparent text-zinc-500 hover:text-zinc-200"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
+      </div>
+      {tab === "overview" && <Overview />}
+      {tab === "users" && <Users />}
+      {tab === "instance" && <Instance />}
     </div>
   );
 }

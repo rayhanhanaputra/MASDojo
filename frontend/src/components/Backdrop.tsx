@@ -28,9 +28,19 @@ function contours(count: number, cx: number, cy: number, base: number, step: num
 export function Backdrop() {
   const lines = useMemo(() => contours(22, 1180, 120, 40, 26), []);
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-      <div className="absolute -top-40 right-[-10%] h-[520px] w-[720px] rounded-full bg-phosphor/[0.07] blur-[120px]" />
-      <div className="absolute -top-24 left-[-15%] h-[420px] w-[560px] rounded-full bg-signal-cyan/[0.05] blur-[120px]" />
+    // Radial gradients instead of blur() filters, and its own compositor layer:
+    // painted once, never repainted on scroll or navigation.
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+      style={{
+        transform: "translateZ(0)",
+        contain: "strict",
+        background:
+          "radial-gradient(ellipse 720px 520px at 85% -8%, rgba(57,255,139,0.07), transparent 70%)," +
+          "radial-gradient(ellipse 560px 420px at 0% -4%, rgba(63,208,255,0.05), transparent 70%)",
+      }}
+    >
       <svg
         className="absolute inset-0 h-full w-full"
         viewBox="0 0 1440 900"

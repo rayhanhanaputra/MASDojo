@@ -350,7 +350,7 @@ function LaunchOverlay({ status, onRetry }: { status: LabStatus | null; onRetry:
   const agent = status?.agent;
   const prep = status?.prep;
   return (
-    <div className="absolute inset-0 z-20 grid place-items-center bg-ink-950/90 p-5 backdrop-blur-sm">
+    <div className="absolute inset-0 z-20 grid place-items-center bg-ink-950/95 p-5">
       <div className="w-full max-w-[260px]">
         <p className="mb-3 text-sm text-zinc-300">Starting the lab</p>
         {!agent ? (
