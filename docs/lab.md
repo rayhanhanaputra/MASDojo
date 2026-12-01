@@ -11,8 +11,14 @@
 ## Running it
 
 ```bash
+make dev           # all of it: stack, emulator, lab agent, grader (safe to re-run)
+```
+
+or piece by piece:
+
+```bash
 make solo          # backend, frontend, vulnapi + the `lab` workstation container
-make avd-up        # boot + root the AVD, start frida-server
+make avd-up        # create + root the AVD, start frida-server (recreates it)
 make runner-host   # grader (terminal 1)
 make lab-host      # lab agent: screen, input, proxy, device prep (terminal 2)
 ```

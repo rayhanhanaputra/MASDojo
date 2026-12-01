@@ -53,3 +53,6 @@ redis-data/
 # native build cache
 .cxx/
 **/.cxx/
+
+# local dev processes (infra/dev.sh)
+.run/

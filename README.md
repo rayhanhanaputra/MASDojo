@@ -96,13 +96,18 @@ abuse), neither of which needs an emulator. For Lab 2 (live Frida and RASP), add
 local device:
 
 ```bash
-make avd-up        # create a rooted local AVD and a matching frida-server
-make avd-check     # confirm it is ready
-make runner-host   # grade against your local AVD in attach mode
-make lab-host      # (second terminal) the in-browser lab: live device, proxy, device prep
+make dev           # docker, the stack, the emulator (created on first run), lab agent, grader
+make dev-status    # what is running
+make dev-logs      # follow the lab agent and grader
+make dev-down      # stop the agents (ALL=1 also stops the stack and the emulator)
 ```
 
-Then press **▶ Launch lab** on any task. You get one full-screen workspace:
+`make dev` is safe to re-run, for example after a reboot: it starts only what is
+not running, boots the existing AVD instead of recreating it, and runs the lab
+agent and grader in the background (pids and logs in `.run/`). The pieces are
+still there on their own: `make avd-up`, `make runner-host`, `make lab-host`.
+
+Then open any task. You get one full-screen workspace:
 
 - **Mission**: the task's steps, ticked off live as the lab sees you do them
   (the app is on screen, frida-server answers, the request crossed your proxy, you

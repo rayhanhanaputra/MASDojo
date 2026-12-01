@@ -1,5 +1,5 @@
 # MASDojo convenience targets. See docs/deploy-kvm.md for the full KVM deploy.
-.PHONY: help env apps up up-core runner-dryrun runner-host lab-host demo-reset down logs ps test test-backend test-runner clean
+.PHONY: help env dev dev-status dev-down dev-logs apps up up-core runner-dryrun runner-host lab-host demo-reset down logs ps test test-backend test-runner clean
 
 ANDROID_BUILD_IMAGE ?= mingc/android-build-box:latest
 
@@ -30,6 +30,18 @@ up: env ## Build + start the FULL stack (requires a KVM host for the runner)
 
 up-core: env ## Start everything EXCEPT the runner (works without KVM, e.g. on macOS)
 	docker compose up --build -d db redis backend frontend
+
+dev: ## Everything for a local demo in one go: docker, stack, emulator, lab agent, grader (safe to re-run)
+	@bash infra/dev.sh up
+
+dev-status: ## What is running
+	@bash infra/dev.sh status
+
+dev-down: ## Stop the lab agent and grader (dev-down ALL=1 also stops the stack and emulator)
+	@bash infra/dev.sh down $(if $(ALL),--all,)
+
+dev-logs: ## Follow the lab agent and grader logs
+	@bash infra/dev.sh logs
 
 solo: env ## Run for a single local participant: no login, straight to the curriculum
 	@if grep -q '^SOLO_MODE=' .env; then sed -i.bak 's|^SOLO_MODE=.*|SOLO_MODE=true|' .env && rm -f .env.bak; else echo 'SOLO_MODE=true' >> .env; fi
