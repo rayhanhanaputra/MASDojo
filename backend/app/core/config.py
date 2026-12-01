@@ -35,11 +35,14 @@ class Settings(BaseSettings):
     backend_port: int = 8000
     log_level: str = "INFO"
     cors_origins: str = "http://localhost:5173"
-    # Also allow the app opened from the local network (http://<lan-ip>:5173),
+    # Also allow the app opened from the local network or a WARP/Tailscale
+    # overlay (http://<ip>:5173),
     # so the instance can be hosted on 0.0.0.0 for a room. Empty disables it.
     cors_origin_regex: str = (
         r"^https?://(localhost|127\.0\.0\.1|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}"
-        r"|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2})(:\d+)?$"
+        r"|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2}"
+        # 100.64.0.0/10: Cloudflare WARP / Tailscale style overlay networks
+        r"|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])(\.\d{1,3}){2})(:\d+)?$"
     )
 
     # Deployment mode
