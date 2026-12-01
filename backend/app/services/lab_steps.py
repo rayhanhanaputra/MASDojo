@@ -90,9 +90,11 @@ def _default_steps(task_id: str) -> dict | None:
             {"title": "Find the code in the decompiled app", "tool": "terminal",
              "cmd": f"adb pull $(adb shell pm path {pkg} | head -1 | cut -d: -f2) app.apk && jadx -d src app.apk",
              "body": "Pull the installed APK and decompile it to locate the logic the objective is about."},
-            {"title": "Write your script and run it live", "tool": "terminal",
-             "cmd": f"nano script.js && frida -U -f {pkg} -l script.js",
-             "body": "Iterate in the terminal and watch the result on the phone. When it works, paste the script into the submit box."},
+            {"title": "Write your script and run it live", "tool": "files",
+             "cmd": f"frida -U -f {pkg} -l script.js",
+             "body": "In **Files**, create `script.js` (frida API names autocomplete), save with Ctrl/⌘ S and press **Run**, "
+                     "or run the command here to spawn the app with it. Watch the result on the phone. "
+                     "When it works, paste the script into the submit box."},
             submit,
         ]
     elif kind == "patch_assert":

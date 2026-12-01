@@ -117,3 +117,18 @@ def test_command_steps_tick_on_their_output():
     assert out[0]["done"] is True
     plain = [{"title": "think", "body": "no command"}]
     assert lab_steps.evaluate(plain, 0, False, None)[0]["auto"] is False
+
+
+def test_workspace_write_refuses_escapes(monkeypatch):
+    from app.services import lab_workspace
+
+    calls = []
+    monkeypatch.setattr(lab_workspace, "_exec", lambda c, script, data=None: calls.append(script) or type("P", (), {"returncode": 0})())
+    lab_workspace.write_file("lab", 10, "041-x", "hooks/script.js", b"console.log(1)")
+    assert calls and "/work/10/041-x" in calls[0]
+    for bad in ("../x.js", "/etc/passwd", "a/../../b", "it's.js"):
+        try:
+            lab_workspace.write_file("lab", 10, "041-x", bad, b"")
+        except ValueError:
+            continue
+        raise AssertionError(bad)

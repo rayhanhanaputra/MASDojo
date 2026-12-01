@@ -147,3 +147,34 @@ def read_file(container: str, user_id: int, task_id: str, rel: str, max_bytes: i
     if len(p.stdout) > max_bytes:
         raise OverflowError("file too large")
     return p.stdout
+
+
+def _exec(container: str, script: str, data: bytes | None = None) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["docker", "exec", "-i", container, "sh", "-c", script],
+        input=data, capture_output=True, timeout=30, check=False,
+    )
+
+
+def write_file(container: str, user_id: int, task_id: str, rel: str, data: bytes) -> None:
+    """Create or overwrite a file in the workspace (the Files tab editor)."""
+    rel = _safe_rel(rel, user_id, task_id)
+    workdir = task_workdir(user_id, task_id)
+    p = _exec(container, f"mkdir -p '{workdir}' && cd '{workdir}' && test ! -d '{rel}' && tar -x -C .", _tar({rel: data}))
+    if p.returncode != 0:
+        raise OSError(f"{rel}: could not save")
+
+
+def make_dir(container: str, user_id: int, task_id: str, rel: str) -> None:
+    rel = _safe_rel(rel, user_id, task_id)
+    workdir = task_workdir(user_id, task_id)
+    if _exec(container, f"mkdir -p '{workdir}/{rel}'").returncode != 0:
+        raise OSError(f"{rel}: could not create the folder")
+
+
+def remove(container: str, user_id: int, task_id: str, rel: str) -> None:
+    rel = _safe_rel(rel, user_id, task_id)
+    workdir = task_workdir(user_id, task_id)
+    p = _exec(container, f"cd '{workdir}' && test -e '{rel}' && rm -rf -- '{rel}'")
+    if p.returncode != 0:
+        raise FileNotFoundError(f"{rel}: no such file in your workspace")

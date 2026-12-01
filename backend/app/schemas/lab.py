@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class LabSessionView(BaseModel):
@@ -45,3 +45,12 @@ class RepeatRequest(BaseModel):
     scheme: str = "http"
     host: str
     port: int = 80
+
+
+class WorkspaceWrite(BaseModel):
+    path: str = Field(min_length=1, max_length=512)
+    content: str = Field(default="", max_length=1024 * 1024)
+
+
+class WorkspacePath(BaseModel):
+    path: str = Field(min_length=1, max_length=512)

@@ -41,6 +41,8 @@ from app.schemas.lab import (
     LabStartRequest,
     PendingDecision,
     RepeatRequest,
+    WorkspacePath,
+    WorkspaceWrite,
 )
 from app.services import (
     device_pool,
@@ -291,6 +293,35 @@ def workspace_file(
         media_type="application/octet-stream",
         headers={"Content-Disposition": f'attachment; filename="{name}"'},
     )
+
+
+def _workspace_op(fn, db: Session, user: User, *args) -> dict:
+    s, container = _workspace_or_409(db, user)
+    try:
+        fn(container, s.user_id, s.task_id, *args)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    return {"ok": True}
+
+
+@router.put("/workspace/file")
+def workspace_save(body: WorkspaceWrite, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+    """Save a text file from the Files tab editor."""
+    return _workspace_op(lab_workspace.write_file, db, user, body.path, body.content.encode())
+
+
+@router.post("/workspace/dir")
+def workspace_mkdir(body: WorkspacePath, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+    return _workspace_op(lab_workspace.make_dir, db, user, body.path)
+
+
+@router.delete("/workspace/file")
+def workspace_delete(path: str = Query(...), db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
+    return _workspace_op(lab_workspace.remove, db, user, path)
 
 
 # ── proxy (the "Burp" tab) ──────────────────────────────────────────────────

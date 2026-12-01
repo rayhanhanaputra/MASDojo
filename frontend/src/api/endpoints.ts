@@ -138,6 +138,11 @@ export const api = {
     ),
   labWorkspaceFile: async (path: string) =>
     (await authedFetch(`/lab/workspace/file?path=${encodeURIComponent(path)}`)).blob(),
+  labSaveFile: (path: string, content: string) =>
+    request<{ ok: boolean }>("/lab/workspace/file", { method: "PUT", body: { path, content } }),
+  labMakeDir: (path: string) => request<{ ok: boolean }>("/lab/workspace/dir", { method: "POST", body: { path } }),
+  labDeletePath: (path: string) =>
+    request<{ ok: boolean }>(`/lab/workspace/file?path=${encodeURIComponent(path)}`, { method: "DELETE" }),
   labSteps: (taskId: string) => request<LabMission>(`/lab/steps/${taskId}`),
   proxyFlows: (after: number) =>
     request<{ flows: ProxyFlowSummary[]; intercept: boolean; pending: number }>(
