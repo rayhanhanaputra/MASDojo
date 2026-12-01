@@ -26,7 +26,7 @@ import type {
   TokenResponse,
   UserAdminView,
   UserPublic,
-} from "./types";
+ SessionReview } from "./types";
 
 export const api = {
   // public front-end config (deployment mode)
@@ -149,6 +149,7 @@ export const api = {
   labMakeDir: (path: string) => request<{ ok: boolean }>("/lab/workspace/dir", { method: "POST", body: { path } }),
   labDeletePath: (path: string) =>
     request<{ ok: boolean }>(`/lab/workspace/file?path=${encodeURIComponent(path)}`, { method: "DELETE" }),
+  labReview: (taskId: string) => request<SessionReview>(`/lab/review/${taskId}`),
   labSteps: (taskId: string) => request<LabMission>(`/lab/steps/${taskId}`),
   proxyFlows: (after: number) =>
     request<{ flows: ProxyFlowSummary[]; intercept: boolean; pending: number }>(

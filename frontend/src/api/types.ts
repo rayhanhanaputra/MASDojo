@@ -190,6 +190,13 @@ export interface SkillMap {
   modules: ModuleInfo[];
 }
 
+export interface SessionReview {
+  commands: { cmd: string; ok: boolean; reason: string | null; error: string | null; output_lines: number }[];
+  summary: { commands: number; failed: number; steps_done: number; steps_total: number; hints_used: number };
+  verdict: "efficient" | "good" | "needs work" | null;
+  feedback: { kind: "good" | "tip"; text: string }[];
+}
+
 export interface CheckResult {
   name: string;
   passed: boolean;

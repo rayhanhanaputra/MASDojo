@@ -221,3 +221,23 @@ def test_a_step_needs_its_tool_to_succeed():
     assert not L.evaluate(dec, 0, False, None, terminal=lambda: failed)[0]["done"]
     # a file named in a failed command doesn't count as read
     assert not L.ran("cat AndroidManifest.xml", "~ $ grep x AndroidManifest.xml\ngrep: AndroidManifest.xml: No such file or directory\n")
+
+
+def test_session_review_lists_commands_failures_and_coaching():
+    from app.services.lab_review import review
+
+    t = (
+        "~/t $ apktool d -f vaultbank.apk -o vb\n"
+        "Input file (/w/vaultbank.apk) was not found or was not readable.\n"
+        "~/t $ apktool d -f vaultbank.apk -o vb\n"
+        "Input file (/w/vaultbank.apk) was not found or was not readable.\n"
+        "~/t $ adb logcat -d\n" + "12-01 10:00:00.000 1 1 I X: y\n" * 3 +
+        "~/t $ echo dGVzdA== | base64 -d\ntest\n"
+    )
+    r = review(t, [{"title": "a", "cmd": "apktool d x", "done": True}, {"title": "b", "done": False}])
+    assert [c["ok"] for c in r["commands"]] == [False, False, True, True]
+    assert r["commands"][0]["reason"] == "file or path not found"
+    text = " ".join(f["text"] for f in r["feedback"])
+    assert "failed more than once" in text and "Filter it" in text and "decoded in the terminal" in text
+    assert r["summary"] == {"commands": 4, "failed": 2, "steps_done": 1, "steps_total": 2, "hints_used": 0}
+    assert review("", [])["commands"] == []

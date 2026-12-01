@@ -250,6 +250,27 @@ def mission_steps(
     }
 
 
+@router.get("/review/{task_id}")
+def session_review(
+    task_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """What the learner ran in this lab session, what failed and why, and
+    feedback on their technique."""
+    from sqlalchemy import select
+
+    from app.models.progress import Progress
+    from app.services import lab_review
+
+    s = lab_session.get_active(db, user)
+    if s is None or s.task_id != task_id:
+        return lab_review.review("", [])
+    steps = mission_steps(task_id, db, user)["steps"]
+    progress = db.scalar(select(Progress).where(Progress.user_id == user.id, Progress.task_id == task_id))
+    return lab_review.review(lab_bridge.terminal_text(s.id), steps, min(progress.max_hint_tier, 3) if progress else 0)
+
+
 # ── workspace files (the Files tab) ─────────────────────────────────────────
 
 _VIEW_MAX = 5 * 1024 * 1024
