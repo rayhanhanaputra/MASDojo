@@ -6,9 +6,9 @@ briefing: >
 steps:
   - title: adb sees the device, as root
     body: >
-      `adb devices -l` lists the emulator. `adb shell id` should say `uid=0(root)`:
-      in this lab you have a rooted Android 14 device, which is what lets you read
-      app sandboxes later.
+      Check that adb sees the emulator, and which user a shell on it runs as. In
+      this lab it should be root: a rooted Android 14 device, which is what lets
+      you read app sandboxes later.
     tool: terminal
     cmd: adb devices -l && adb shell id && adb shell getprop ro.build.version.release
     check: {type: terminal, output: 'uid=0\(root\)'}
@@ -41,7 +41,7 @@ steps:
     check: {type: proxy, host: 'health\.masdojo\.test'}
   - title: Decode and submit the token
     body: >
-      The token is base64. Decode it in the terminal
-      (`echo '<value>' | base64 -d`) and submit the result.
+      The token is base64. Decode it in the terminal and submit the result.
     tool: terminal
+    cmd: "echo '<value>' | base64 -d; echo"
     check: {type: solved}

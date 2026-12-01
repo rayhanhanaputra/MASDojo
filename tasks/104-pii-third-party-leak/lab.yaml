@@ -26,9 +26,9 @@ steps:
     check: {type: proxy, host: 'thirdparty-metrics\.example', path: '^/collect'}
   - title: Decode the field
     body: >
-      The value is base64, not anonymisation. Decode it in the terminal:
-      `echo '<value>' | base64 -d; echo`
+      The value is base64, not anonymisation. Decode it in the terminal.
     tool: terminal
+    cmd: "echo '<value>' | base64 -d; echo"
     check: {type: terminal, answer: true}
   - title: Submit the leaked email
     body: >

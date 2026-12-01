@@ -34,8 +34,8 @@ steps:
   - title: Hook it and open the screen again
     body: >
       Write your hook in **Files** (frida names autocomplete), spawn VaultBank
-      with it, and while it runs open the RASP screen again: `adb shell am start
-      -n org.masdojo.vaultbank/.RaspLabActivity`.
+      with it, and while it runs open the RASP screen again (`RaspLabActivity`;
+      it is exported).
     tool: files
     cmd: "frida -U -f org.masdojo.vaultbank -l script.js"
   - title: Confirm the unlock

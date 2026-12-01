@@ -167,7 +167,9 @@ def _flow_matches(chk: dict, f: dict, since: float) -> bool:
 _FRIDA_RAN = r"Spawned `|Attaching\.\.\.|\[\S+::[^\]]+\]->|Connected to"
 
 _CMD_OUTPUT = [
-    (re.compile(r"\badb\b.*\bpull\b"), r"\d+ files? pulled"),
+    # Non-interactive adb says "1 file pulled"; on a TTY it shows progress and
+    # ends with the transfer rate instead.
+    (re.compile(r"\badb\b.*\bpull\b"), r"\d+ files? pulled|/s \(\d+ bytes in [\d.]+s\)"),
     (re.compile(r"\bapktool\s+(d|decode)\b"), r"I: (Baksmaling|Decoding|Copying|Loading resource)"),
     (re.compile(r"\bapktool\s+(b|build)\b"), r"I: Built apk|I: Building apk"),
     (re.compile(r"\bjadx\b"), r"INFO\s+-\s+done|processing \.\.\."),
@@ -213,6 +215,24 @@ def _cmd_words(cmd: str) -> list[str]:
     return words
 
 
+_FAILED = re.compile(
+    r"No such file|was not found|not found or was not readable|cannot access|command not found|"
+    r"Permission denied|^error:|^Error:|failed to stat|Exception in thread",
+    re.M | re.I,
+)
+
+
+def _succeeded(transcript: str) -> list[str]:
+    """The commands the learner ran whose output doesn't report a failure."""
+    marks = list(_PROMPT.finditer(transcript))
+    out = []
+    for i, m in enumerate(marks):
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(transcript)
+        if not _FAILED.search(transcript[m.end():end]):
+            out.append(m.group(1))
+    return out
+
+
 def ran(cmd: str, transcript: str) -> bool:
     """Did the learner run this command, in their own way?
 
@@ -224,7 +244,7 @@ def ran(cmd: str, transcript: str) -> bool:
     words = _cmd_words(cmd)
     if not words:
         return False
-    lines = [set(l.replace("'", " ").replace('"', " ").split()) for l in _PROMPT.findall(transcript)]
+    lines = [set(l.replace("'", " ").replace('"', " ").split()) for l in _succeeded(transcript)]
     typed = set().union(*lines) if lines else set()
     # The step's own program, unless the command opens with shell plumbing
     # (`IV=$(head ...)`): then any tool will do.
@@ -243,7 +263,10 @@ def _implied_check(cmd: str | None) -> dict | None:
     there is nothing in the command a learner would recognisably type."""
     if not cmd:
         return None
-    outputs = [out for rx, out in _CMD_OUTPUT if rx.search(cmd)]
+    # Tools only used inside $(...) are plumbing (`adb pull $(adb shell pm path x)`):
+    # their output says nothing about the step.
+    outer = re.sub(r"\$\([^()]*\)", " ", cmd)
+    outputs = [out for rx, out in _CMD_OUTPUT if rx.search(outer)]
     if not outputs and not _cmd_words(cmd):
         return None
     return {"type": "cmd", "cmd": cmd, "outputs": outputs}
@@ -316,8 +339,12 @@ def evaluate(
             elif kind == "solved":
                 done = solved
             elif kind == "cmd":
+                # A tool with a known success output has to show it: typing a
+                # command that failed (`apktool d` on a missing file) is not
+                # the step. Without one, having run it their own way counts.
                 text = term()
-                done = any(_rx(o, text) for o in chk.get("outputs") or []) or ran(str(chk.get("cmd") or ""), text)
+                outputs = chk.get("outputs") or []
+                done = any(_rx(o, text) for o in outputs) if outputs else ran(str(chk.get("cmd") or ""), text)
             elif kind == "terminal":
                 # output: regex over what the terminal printed (commands echo too).
                 # answer: the learner's own seeded answer appeared, i.e. they

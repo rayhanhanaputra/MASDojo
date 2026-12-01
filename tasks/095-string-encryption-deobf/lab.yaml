@@ -33,11 +33,11 @@ steps:
     cmd: cat decompiled/StringVault.java
   - title: Replay the decode
     body: >
-      Hex-decode the ciphertext, XOR every byte with the key, read ASCII. Fill in
-      your values:
-      `python3 -c "print(bytes(b ^ 0xKEY for b in bytes.fromhex('REWARD_HEX')).decode())"`
-      (Try a decoy entry first to check your method.)
+      Hex-decode the ciphertext, XOR every byte with the key, read ASCII. Fill
+      in your values: (Try a decoy entry first to check your method.) Replay it
+      in the terminal (python3 is there) and print the result.
     tool: terminal
+    cmd: "python3 -c \"print(bytes(b ^ 0xKEY for b in bytes.fromhex('REWARD_HEX')).decode())\""
     check: {type: terminal, answer: true}
   - title: Submit the reward
     body: >

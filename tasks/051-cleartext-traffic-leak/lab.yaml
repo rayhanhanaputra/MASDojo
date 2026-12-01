@@ -26,9 +26,9 @@ steps:
   - title: Decode the credential
     body: >
       The `password` field is not the plaintext: it is base64 (`A-Za-z0-9+/`,
-      `=` padding). Encoding is not protection. Decode it in the terminal:
-      `echo '<value>' | base64 -d; echo`
+      `=` padding). Encoding is not protection. Decode it in the terminal.
     tool: terminal
+    cmd: "echo '<value>' | base64 -d; echo"
     check: {type: terminal, answer: true}
   - title: Submit the credential
     body: >

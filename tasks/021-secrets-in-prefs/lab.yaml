@@ -35,9 +35,10 @@ steps:
     cmd: adb pull /data/data/org.masdojo.vaultbank/shared_prefs/ ./shared_prefs && ls -la shared_prefs
   - title: Decode the cached token
     body: >
-      Base64 is an encoding, not a lock. Decode the suspicious value:
-      `echo '<value>' | base64 -d; echo`
+      Base64 is an encoding, not a lock. Decode the suspicious value: Decode it
+      in the terminal.
     tool: terminal
+    cmd: "echo '<value>' | base64 -d; echo"
     check: {type: terminal, answer: true}
   - title: Submit the token
     body: >

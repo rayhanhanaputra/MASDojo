@@ -205,3 +205,19 @@ def test_a_ticked_step_stays_ticked_when_its_evidence_is_gone(monkeypatch):
     assert lab_bridge.keep_done(7, set()) == {"adb sees the device"}
     # another lab session starts clean
     assert lab_bridge.keep_done(8, set()) == set()
+
+
+def test_a_step_needs_its_tool_to_succeed():
+    from app.services import lab_steps as L
+
+    pull = [{"title": "p", "cmd": "adb pull $(adb shell pm path org.x | cut -d: -f2) app.apk"}]
+    # pm path inside $(...) is plumbing; typing the pull is not pulling
+    assert not L.evaluate(pull, 0, False, None, terminal=lambda: "~ $ adb shell pm path org.x\npackage:/data/app/x/base.apk\n")[0]["done"]
+    # a TTY pull ends with the transfer rate, not "1 file pulled"
+    tty = "~ $ adb pull /data/app/x/base.apk app.apk\n[100%] /data/app/x/base.apk 134.9 MB/s (3791198 bytes in 0.027s)\n"
+    assert L.evaluate(pull, 0, False, None, terminal=lambda: tty)[0]["done"]
+    dec = [{"title": "d", "cmd": "apktool d -f app.apk -o app"}]
+    failed = "~ $ apktool d -f app.apk -o app\nInput file (/w/app.apk) was not found or was not readable.\n"
+    assert not L.evaluate(dec, 0, False, None, terminal=lambda: failed)[0]["done"]
+    # a file named in a failed command doesn't count as read
+    assert not L.ran("cat AndroidManifest.xml", "~ $ grep x AndroidManifest.xml\ngrep: AndroidManifest.xml: No such file or directory\n")

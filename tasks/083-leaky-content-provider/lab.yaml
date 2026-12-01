@@ -27,8 +27,9 @@ steps:
   - title: Decode the odd row
     body: >
       One row's `account` value isn't an IBAN: it is a base64 blob. Decode it:
-      `echo '<value>' | base64 -d; echo`
+      Decode it in the terminal.
     tool: terminal
+    cmd: "echo '<value>' | base64 -d; echo"
     check: {type: terminal, answer: true}
   - title: Submit the flag
     body: >

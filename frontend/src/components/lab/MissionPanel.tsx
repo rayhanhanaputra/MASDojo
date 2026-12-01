@@ -38,6 +38,18 @@ export function MissionPanel({
     }
   });
   const [open, setOpen] = useState<number | null>(null);
+  // Commands are help, not the instructions: hidden until the learner asks.
+  const shownKey = `masdojo.lab.${task.id}.${sessionId}.shown`;
+  const [shown, setShown] = useState<Set<number>>(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(shownKey) || "[]"));
+    } catch {
+      return new Set();
+    }
+  });
+  useEffect(() => {
+    localStorage.setItem(shownKey, JSON.stringify([...shown]));
+  }, [shown, shownKey]);
 
   useEffect(() => {
     localStorage.setItem(storeKey, JSON.stringify([...manual]));
@@ -92,6 +104,8 @@ export function MissionPanel({
               }
               onPaste={onPaste}
               onTool={onTool}
+              cmdShown={shown.has(i)}
+              onShowCmd={() => setShown((x) => new Set(x).add(i))}
             />
           ))}
         </ol>
@@ -117,6 +131,8 @@ function StepCard({
   onManual,
   onPaste,
   onTool,
+  cmdShown,
+  onShowCmd,
 }: {
   n: number;
   step: LabStep;
@@ -127,6 +143,8 @@ function StepCard({
   onManual: (v: boolean) => void;
   onPaste: (cmd: string) => void;
   onTool: (t: Tool) => void;
+  cmdShown: boolean;
+  onShowCmd: () => void;
 }) {
   const [copied, setCopied] = useState(false);
   return (
@@ -153,7 +171,12 @@ function StepCard({
       {expanded && (
         <div className="space-y-2.5 pb-3 pl-10 pr-2">
           {step.body && <RichText text={step.body} className="text-[13px] text-zinc-400" />}
-          {step.cmd && (
+          {step.cmd && !cmdShown && (
+            <button className="text-xs text-zinc-500 hover:text-zinc-200" onClick={onShowCmd}>
+              Not sure how? Show the command
+            </button>
+          )}
+          {step.cmd && cmdShown && (
             <div className="group relative rounded-md bg-ink-950 ring-1 ring-ink-500/70">
               <pre className="whitespace-pre-wrap break-all px-3 py-2 pr-24 font-mono text-xs text-zinc-200">{step.cmd}</pre>
               <div className="absolute right-1.5 top-1.5 flex gap-1 text-xs">

@@ -36,9 +36,8 @@ steps:
   - title: Hook it and open the screen again
     body: >
       Write your hook in **Files** (frida names autocomplete), spawn VaultBank
-      with it, then open the RASP screen while it runs:
-      `adb shell am start -n org.masdojo.vaultbank/.RaspLabActivity`. The vault
-      line should change.
+      with it, then open the RASP screen while it runs (`RaspLabActivity`; it is
+      exported). The vault line should change.
     tool: files
     cmd: frida -U -f org.masdojo.vaultbank -l script.js
   - title: Read the decrypted request

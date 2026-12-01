@@ -11,7 +11,7 @@ steps:
     check: {type: foreground, package: org.masdojo.vaultbank}
   - title: Dump the log and feel the noise
     body: >
-      `adb logcat -d` dumps the whole buffer and exits. Count the lines: a real
+      the system log dumps the whole buffer and exits. Count the lines: a real
       device produces thousands. Reading it top to bottom is not the method.
     tool: terminal
     cmd: adb logcat -d | wc -l && adb logcat -d | tail -20
@@ -26,16 +26,17 @@ steps:
   - title: Narrow down by tag
     body: >
       Each line has a priority and a tag (`D OkHttp: ...`). Once you know the
-      leaking tag, `-s TAG` shows only that logger. That's how you'd watch it live
-      while using the app (`adb logcat -s TAG`, Ctrl+C to stop).
+      leaking tag, `-s TAG` shows only that logger. That's how you'd watch it
+      live while using the app (a tag filter, Ctrl+C to stop).
     tool: terminal
     cmd: adb logcat -d -s OkHttp
   - title: Decode the Basic credential
     body: >
       HTTP Basic auth is `base64(user:password)`. Decode the value after
-      `Basic` (`echo '<value>' | base64 -d; echo`). The secret is the part after
-      the colon.
+      `Basic`. The secret is the part after the colon. Decode it in the
+      terminal.
     tool: terminal
+    cmd: "echo '<value>' | base64 -d; echo"
     check: {type: terminal, answer: true}
   - title: Submit the token
     body: >
