@@ -1,6 +1,24 @@
 // Thin typed fetch wrapper. Attaches the JWT, centralises error handling.
 
-const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string) || "http://localhost:8000";
+// The API lives next to the page. A build configured for localhost still works
+// when the app is opened from another machine (http://<host-ip>:5173): the
+// API host follows the page's host.
+function apiBase(): string {
+  const configured = (import.meta.env.VITE_API_BASE_URL as string) || "http://localhost:8000";
+  try {
+    const u = new URL(configured);
+    const local = ["localhost", "127.0.0.1", "0.0.0.0"];
+    if (local.includes(u.hostname) && !local.includes(window.location.hostname)) {
+      u.hostname = window.location.hostname;
+      return u.toString().replace(/\/$/, "");
+    }
+  } catch {
+    /* not a URL: use it as given */
+  }
+  return configured;
+}
+
+const BASE_URL = apiBase();
 const TOKEN_KEY = "masdojo.token";
 
 /** Public base URL, for non-fetch transports like EventSource. */

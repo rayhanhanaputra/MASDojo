@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     backend_port: int = 8000
     log_level: str = "INFO"
     cors_origins: str = "http://localhost:5173"
+    # Also allow the app opened from the local network (http://<lan-ip>:5173),
+    # so the instance can be hosted on 0.0.0.0 for a room. Empty disables it.
+    cors_origin_regex: str = (
+        r"^https?://(localhost|127\.0\.0\.1|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}"
+        r"|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2})(:\d+)?$"
+    )
 
     # Deployment mode
     # SOLO_MODE: run for a single local participant — no login, a single implicit
