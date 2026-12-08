@@ -46,7 +46,7 @@ def generate(seed: str) -> dict[str, Any]:
     p = _b64u(json.dumps({"sub": handle, "role": "user"}).encode())
     sig = _b64u(hmac.new(_SECRET, f"{h}.{p}".encode(), hashlib.sha256).digest())
     jwt_txt = (
-        "# A normal session token issued by the live API at http://localhost:8091\n"
+        "# A normal session token issued by the live staging API\n"
         f'#   POST /login  {{"username":"{handle}","password":"x"}}  -> access_token below.\n'
         "# Decode it (jwt.io / base64) to see the structure:\n"
         f"{h}.{p}.{sig}\n"

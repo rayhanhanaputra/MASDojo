@@ -5,7 +5,10 @@ holds no real data and targets no real backend — every "flag" is a training
 value. Learners exploit it directly (curl / Burp / mitmproxy) and submit the
 flags they recover to MASDojo, which grades by value.
 
-Runs at **http://localhost:8091** under `docker compose up`.
+Runs at **http://localhost:8091** under `docker compose up`. In the lab, the app
+and Repeater reach it as **http://api-staging.vaultbank.example**: the lab proxy
+forwards that name to this service (in the mobile lab, a bare name beats
+`10.0.2.2:8091` in the history and in Repeater).
 
 ## Per-learner flags
 

@@ -7,7 +7,9 @@ steps:
   - title: Map the staging API
     body: >
       Find every route the staging API exposes, including the ones the app never
-      calls. Its interactive documentation is a good place to look.
+      calls. Repeater shows the host the app uses; from the terminal the same
+      service is `http://localhost:8091`. Its interactive documentation is a good
+      place to look.
     tool: terminal
     cmd: "curl -s http://localhost:8091/openapi.json | jq '.paths | keys'"
     check: {type: terminal, output: '/admin/vault'}

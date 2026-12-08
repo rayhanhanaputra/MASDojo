@@ -28,7 +28,6 @@ steps:
       Change the id and send again. Your ids sit next to each other, and another
       customer's order is a short walk above them. When `owner` is no longer your
       handle, the server just disclosed someone else's payment (MASVS-AUTH-1).
-      From the terminal the same API is `http://localhost:8091`.
     tool: proxy
     check: {type: proxy, source: repeater, path: '^/orders/\d+', status: 200, body: '"owner"\s*:\s*"(?!agent-)'}
   - title: Submit the flag from that order

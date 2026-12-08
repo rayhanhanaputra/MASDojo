@@ -43,13 +43,13 @@ def generate(seed: str) -> dict[str, Any]:
     own = _own_order(handle)
     capture = (
         "# What VaultBank's Payment orders screen sends, as captured in the lab proxy.\n"
-        "# The app reaches the staging API at 10.0.2.2:8091; from this terminal it is\n"
-        "# http://localhost:8091. Your customer handle (log in with it):\n"
+        "# The app calls the staging API at api-staging.vaultbank.example; from this\n"
+        "# terminal the same service is http://localhost:8091. Your handle:\n"
         f"#\n#   {handle}\n#\n"
-        f'#   POST http://localhost:8091/login   {{"username":"{handle}","password":"x"}}\n'
+        f'#   POST http://api-staging.vaultbank.example/login   {{"username":"{handle}","password":"x"}}\n'
         '#     -> {"access_token":"<token>"}\n'
         "#\n# Then the app fetches YOUR order:\n#\n"
-        f"GET http://localhost:8091/orders/{own} HTTP/1.1\n"
+        f"GET http://api-staging.vaultbank.example/orders/{own} HTTP/1.1\n"
         "Authorization: Bearer <token>\n"
         f'    -> {{"id":{own},"owner":"{handle}","item":"Electricity bill",...}}   # your own\n'
         "\n# The order id is a direct object reference and the server never checks\n"

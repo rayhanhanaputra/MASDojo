@@ -6,6 +6,7 @@ import pytest
 
 from runner.lab.agent import proxy_form, request_key, target_for, task_meta
 from runner.lab.proxy_addon import parse_raw_request
+from runner.lab.proxy_addon import API_HOST_PORT, LabProxy
 
 
 def test_proxy_form_makes_absolute_url_and_closes():
@@ -15,6 +16,27 @@ def test_proxy_form_makes_absolute_url_and_closes():
     assert first == "GET http://10.0.2.2:8091/orders/7?x=1 HTTP/1.1"
     assert "Connection: close" in rest and "keep-alive" not in rest
     assert out.endswith("\r\n\r\n")
+
+
+def test_proxy_routes_the_staging_api_name_to_the_host_service(monkeypatch):
+    import runner.lab.proxy_addon as addon
+
+    class Req:
+        host = "api-staging.vaultbank.example"
+        port = 80
+        pretty_host = host
+        headers = {"host": "api-staging.vaultbank.example:80"}
+
+    class Flow:
+        request = Req()
+        metadata: dict = {}
+        response = None
+
+    addon.LabProxy._route(Flow())
+    assert Flow.request.host == "127.0.0.1"
+    assert Flow.request.port == API_HOST_PORT
+    # A snipping proxy keeps the name the client used in the Host header.
+    assert Flow.request.headers["host"] == "api-staging.vaultbank.example:80"
 
 
 def test_proxy_form_sets_content_length_for_body():

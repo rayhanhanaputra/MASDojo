@@ -31,6 +31,12 @@ from runner.lab import keys
 
 BODY_CAP = 64 * 1024
 SINK_SUFFIXES = (".example", ".test", ".invalid", ".example.com", ".example.net", ".example.org")
+# The scenario's real backend (vulnapi). It keeps a name in the story rather than
+# a bare 10.0.2.2:8091; the proxy forwards it to the host's publish port. The API
+# itself is reached through the device (app, Repeater, scripted traffic), never
+# in a way that needs DNS, so no resolver is involved.
+API_HOST = "api-staging.vaultbank.example"
+API_HOST_PORT = 8091
 HOLD_TIMEOUT_SEC = 300
 # The vault API the pinned client calls (task 24); the sinkhole's answer.
 APP_ROUTES = {
@@ -245,8 +251,9 @@ class LabProxy:
     def _route(flow: http.HTTPFlow) -> None:
         req = flow.request
         host = req.pretty_host
-        if host == "10.0.2.2":
+        if host == "10.0.2.2" or host == API_HOST:
             host_header = req.headers.get("host")
+            req.port = API_HOST_PORT if host == API_HOST else req.port
             req.host = "127.0.0.1"
             if host_header:
                 req.headers["host"] = host_header

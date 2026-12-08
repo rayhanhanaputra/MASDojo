@@ -10,9 +10,9 @@ import java.net.URL
 /**
  * Client for VaultBank's staging API (the bundled vulnapi), tasks 27, 28 and 30.
  *
- * 10.0.2.2 is the emulator's alias for the host, so the app reaches the same
+ * The staging host is a name, not an address: the lab proxy forwards it to the
  * service the learner's terminal sees at localhost:8091, and every call crosses
- * the lab proxy where it shows up in HTTP history.
+ * that proxy so it shows up in HTTP history.
  *
  * The customer is the learner's lab handle, planted in the sandbox when the lab
  * launches (files/lab/api_handle), so the app signs in as that learner.
@@ -22,7 +22,7 @@ import java.net.URL
  */
 internal object StagingApi {
     private const val TAG = "VaultBank-API"
-    private const val BASE = "http://10.0.2.2:8091"
+    private const val BASE = "http://api-staging.vaultbank.example"
     private const val DEMO_HANDLE = "agent-0000000000"
 
     data class Order(val id: Int, val item: String, val total: String, val note: String = "")
