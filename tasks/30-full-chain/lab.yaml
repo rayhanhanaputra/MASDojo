@@ -1,0 +1,29 @@
+briefing: >
+  Launch eve. The board wants one finding that tells the whole story: from the
+  build on the phone to the bank's **master vault**. VaultBank is open and signed
+  in as your test customer. Nothing below tells you how; every step is a
+  technique you already used in this engagement.
+steps:
+  - title: Map the staging API
+    body: >
+      Find every route the staging API exposes, including the ones the app never
+      calls. Its interactive documentation is a good place to look.
+    tool: terminal
+    cmd: "curl -s http://localhost:8091/openapi.json | jq '.paths | keys'"
+    check: {type: terminal, output: '/admin/vault'}
+  - title: Get a customer session
+    body: >
+      You need a valid session to start from. The app already made one for you.
+    tool: proxy
+    check: {type: proxy, method: GET, path: '^/orders'}
+  - title: Reach the master vault as an admin
+    body: >
+      The vault answers only to an admin. Turn your customer session into one,
+      then ask for `/admin/vault`.
+    tool: proxy
+    check: {type: proxy, path: '^/admin/vault', status: 200}
+  - title: Submit the vault's flag
+    body: >
+      This is the finding that opens your report. Submit the flag the vault
+      released to you.
+    check: {type: solved}

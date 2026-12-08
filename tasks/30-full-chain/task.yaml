@@ -25,6 +25,9 @@ submission_schema:
 time_estimate_min: 45
 is_reference: false
 grader_status: implemented
+# The lab opens VaultBank on its Payment orders screen, signed in as you.
+app_package: org.masdojo.vaultbank
+launch_activity: .OrdersActivity
 # Result wording shown to the learner by the seeded grader.
 grading:
   check: "Flag matches the master vault for your handle"

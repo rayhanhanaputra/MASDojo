@@ -46,8 +46,10 @@ class DashboardActivity : AppCompatActivity() {
 
         val status = BankUi.text(this, "", 13f, BankUi.NAVY, true)
         root.addView(BankUi.margin(status, 16))
+        val orders = BankUi.action(this, "Payment orders")
+        root.addView(BankUi.margin(orders, 12))
         val security = BankUi.action(this, "Review device security")
-        root.addView(BankUi.margin(security, 12))
+        root.addView(BankUi.margin(security, 10))
         root.addView(BankUi.margin(BankUi.navBar(this, "Home"), 22))
         setContentView(ScrollView(this).apply { addView(root) })
 
@@ -76,6 +78,7 @@ class DashboardActivity : AppCompatActivity() {
             }
         }
         support.setOnClickListener { startActivity(Intent(this, WebViewActivity::class.java)) }
+        orders.setOnClickListener { startActivity(Intent(this, OrdersActivity::class.java)) }
         security.setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("vaultbank://rasplab"))) }
     }
 

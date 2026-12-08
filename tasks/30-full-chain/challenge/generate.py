@@ -52,4 +52,6 @@ def generate(seed: str) -> dict[str, Any]:
         "  step - forge an **alg:none** admin token (as your handle) to reach `/admin/vault`.\n\n"
         "No walkthrough is provided. Chain what you've learned.\n"
     )
-    return {"answer": _flag("101", handle), "files": {"briefing.md": brief}}
+    # The app signs in to the staging API as this learner: plant the handle.
+    device = {"files": [{"path": "/data/data/{pkg}/files/lab/api_handle", "content": handle}]}
+    return {"answer": _flag("101", handle), "files": {"briefing.md": brief}, "device": device}

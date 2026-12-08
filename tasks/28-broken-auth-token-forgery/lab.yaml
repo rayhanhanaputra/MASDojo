@@ -1,0 +1,39 @@
+briefing: >
+  VaultBank's **Payment orders** screen is open, signed in as your test customer,
+  and its requests cross your proxy carrying a session token. Customers get a
+  normal role; the admin ledger is meant for staff only. Find out how carefully
+  the server reads the token before it believes it.
+steps:
+  - title: Capture your session token
+    body: >
+      Open **Proxy → History** and select one of the app's `GET /orders` requests.
+      The `Authorization: Bearer` header holds your token. It is a JWT: three
+      base64url parts joined by dots, header, payload and signature.
+    tool: proxy
+    check: {type: proxy, method: GET, path: '^/orders'}
+  - title: Read what the token claims
+    body: >
+      Decode the middle part in the terminal. Note your `sub` and your `role`.
+      base64url drops its padding, so add `=` until the length divides by four.
+    tool: terminal
+    cmd: "echo '<middle part>==' | tr '_-' '/+' | base64 -d; echo"
+    check: {type: terminal, output: '"role"\s*:\s*"user"'}
+  - title: Confirm the ledger turns you away
+    body: >
+      Send the request to **Repeater**, change the path to `GET /admin/ledger` and
+      send it with your real token. A customer gets `403`.
+    tool: proxy
+    check: {type: proxy, source: repeater, path: '^/admin/ledger', status: 403}
+  - title: Forge a token the server will accept
+    body: >
+      Build a new token as yourself: header `{"alg":"none","typ":"JWT"}`, payload
+      with your own `sub` and `"role":"admin"`, both base64url without padding,
+      and an empty signature (the token ends in a dot). Put it in the
+      `Authorization` header and send to `/admin/ledger` again.
+    tool: proxy
+    check: {type: proxy, path: '^/admin/ledger', status: 200}
+  - title: Submit the ledger's flag
+    body: >
+      The ledger answered with your flag. It only works for your own `sub`:
+      forging someone else's yields their flag, not yours.
+    check: {type: solved}

@@ -10,18 +10,21 @@ mastg_refs:
 - MASTG-TECH-0011
 difficulty: 4
 objective: >
-  VaultBank's app talks to its live backend at http://localhost:8091. You've
-  captured the request that loads your own order - the order id is a direct object
-  reference, and the server never checks the order belongs to you. Log in with
-  your lab handle (capture.txt), tamper the id to read another customer's order,
-  and recover the flag it holds. The flag is not in any file and is unique to
-  your handle - you must exploit the running API.
+  VaultBank's Payment orders screen loads your orders from the staging API, and
+  every request crosses your lab proxy. The order id in the detail request is a
+  direct object reference, and the server never checks that the order belongs to
+  you. Capture the request, replay it in Repeater with a different id, and read
+  another customer's order. Its reference holds your flag. The flag is in no
+  file and is unique to you: you must exploit the running API.
 success_type: network_assert
 submission_schema:
   value: string
 time_estimate_min: 40
 is_reference: false
 grader_status: implemented
+# The lab opens VaultBank on its Payment orders screen, signed in as you.
+app_package: org.masdojo.vaultbank
+launch_activity: .OrdersActivity
 # Result wording shown to the learner by the seeded grader.
 grading:
   check: "Flag matches another customer's order for your handle"

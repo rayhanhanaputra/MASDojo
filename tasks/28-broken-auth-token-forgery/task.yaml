@@ -11,17 +11,21 @@ mastg_refs:
 - MASTG-TECH-0011
 difficulty: 4
 objective: >
-  VaultBank's live API (http://localhost:8091) issues you a normal user JWT, and
-  /admin returns 403. But the server's verifier trusts the token's header 'alg'.
-  Forge an unsigned admin token as yourself (alg:none, sub=<your handle from
-  jwt.txt>, role=admin), use it to reach the admin ledger, and recover its flag.
-  The flag is in no file and unique to your handle - you forge and exploit.
+  The session token VaultBank sends to the staging API is a JWT, and the admin
+  ledger answers 403 to a normal customer. The server's verifier trusts the
+  token's own `alg` header. Capture your token from the app's traffic, forge an
+  unsigned admin token as yourself (alg none, your `sub`, role admin), use it to
+  reach the admin ledger, and recover its flag. The flag is in no file and is
+  unique to you.
 success_type: network_assert
 submission_schema:
   value: string
 time_estimate_min: 40
 is_reference: false
 grader_status: implemented
+# The lab opens VaultBank on its Payment orders screen, signed in as you.
+app_package: org.masdojo.vaultbank
+launch_activity: .OrdersActivity
 # Result wording shown to the learner by the seeded grader.
 grading:
   check: "Flag matches the admin ledger for your handle"

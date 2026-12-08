@@ -42,16 +42,19 @@ def generate(seed: str) -> dict[str, Any]:
     handle = _handle(seed)
     own = _own_order(handle)
     capture = (
-        "# Captured from VaultBank's app through your proxy. The live API runs at\n"
-        "# http://localhost:8091 (the bundled vulnapi). Your lab handle (log in with it):\n"
+        "# What VaultBank's Payment orders screen sends, as captured in the lab proxy.\n"
+        "# The app reaches the staging API at 10.0.2.2:8091; from this terminal it is\n"
+        "# http://localhost:8091. Your customer handle (log in with it):\n"
         f"#\n#   {handle}\n#\n"
         f'#   POST http://localhost:8091/login   {{"username":"{handle}","password":"x"}}\n'
         '#     -> {"access_token":"<token>"}\n'
         "#\n# Then the app fetches YOUR order:\n#\n"
         f"GET http://localhost:8091/orders/{own} HTTP/1.1\n"
         "Authorization: Bearer <token>\n"
-        f'    -> {{"id":{own},"owner":"{handle}","item":"Notebook",...}}   # mundane, your own\n'
+        f'    -> {{"id":{own},"owner":"{handle}","item":"Electricity bill",...}}   # your own\n'
         "\n# The order id is a direct object reference and the server never checks\n"
         "# that an order belongs to the caller. Someone else's order is close by...\n"
     )
-    return {"answer": _flag("071", handle), "files": {"capture.txt": capture}}
+    # The app signs in to the staging API as this learner: plant the handle.
+    device = {"files": [{"path": "/data/data/{pkg}/files/lab/api_handle", "content": handle}]}
+    return {"answer": _flag("071", handle), "files": {"capture.txt": capture}, "device": device}

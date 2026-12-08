@@ -54,4 +54,6 @@ def generate(seed: str) -> dict[str, Any]:
         f'#   payload = {{"sub":"{handle}","role":"user"}}   <-- role=user, so /admin is 403\n'
         "#\n# The server's verifier trusts the header 'alg'. What happens if alg is \"none\"?\n"
     )
-    return {"answer": _flag("072", handle), "files": {"jwt.txt": jwt_txt}}
+    # The app signs in to the staging API as this learner: plant the handle.
+    device = {"files": [{"path": "/data/data/{pkg}/files/lab/api_handle", "content": handle}]}
+    return {"answer": _flag("072", handle), "files": {"jwt.txt": jwt_txt}, "device": device}

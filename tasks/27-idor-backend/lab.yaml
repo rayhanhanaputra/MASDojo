@@ -1,0 +1,37 @@
+briefing: >
+  VaultBank's **Payment orders** screen is open on the phone, signed in as your
+  test customer. Every call it makes to the staging API crosses your proxy. The
+  app only ever asks for orders that are yours. The question for the report is
+  whether the server checks that, or just trusts the id it is given.
+steps:
+  - title: Watch the app load your orders
+    body: >
+      The phone shows your payment orders, with the first one opened in full.
+      Tap another order to load it. Each tap is a request to the staging API.
+    tool: device
+    check: {type: foreground, package: org.masdojo.vaultbank}
+  - title: Find the order requests in HTTP history
+    body: >
+      Open **Proxy → History**. The app signed in (`POST /login`), listed your
+      orders (`GET /orders`) and loaded one by id (`GET /orders/<id>`). Note the
+      `Authorization` header: that token is your customer session.
+    tool: proxy
+    check: {type: proxy, method: GET, path: '^/orders/\d+'}
+  - title: Replay an order request in Repeater
+    body: >
+      Send `GET /orders/<id>` to **Repeater** and send it unchanged. You get your
+      own order back, so the token and the request work.
+    tool: proxy
+    check: {type: proxy, source: repeater, method: GET, path: '^/orders/\d+', status: 200}
+  - title: Ask for an order that is not yours
+    body: >
+      Change the id and send again. Your ids sit next to each other, and another
+      customer's order is a short walk above them. When `owner` is no longer your
+      handle, the server just disclosed someone else's payment (MASVS-AUTH-1).
+      From the terminal the same API is `http://localhost:8091`.
+    tool: proxy
+    check: {type: proxy, source: repeater, path: '^/orders/\d+', status: 200, body: '"owner"\s*:\s*"(?!agent-)'}
+  - title: Submit the flag from that order
+    body: >
+      The other customer's order reference holds your flag. Submit it exactly.
+    check: {type: solved}

@@ -118,3 +118,17 @@ def test_pulse_enrollment_token_parity_across_server_vulnapi_and_grader():
     other, _ = _gen("26-intercept-api-call", "learner-B")
     assert other["answer"] != spec["answer"]
     assert spec["answer"] not in json.dumps(spec["files"])
+
+
+def test_order_list_is_scoped_to_the_caller_and_points_at_the_idor():
+    handle = "agent-0123456789"
+    tok = client.post("/login", json={"username": handle, "password": "x"}).json()["access_token"]
+    hdr = {"Authorization": f"Bearer {tok}"}
+    mine = client.get("/orders", headers=hdr).json()
+    # Only the caller's own orders are listed; the victim's never is.
+    assert len(mine) == 2 and all("note" not in o for o in mine)
+    assert {o["id"] for o in mine} == {i for i, o in vulnapi.orders_for(handle).items() if o["owner"] == handle}
+    # The detail route is the vulnerable one: the victim's id is readable.
+    victim = next(i for i, o in vulnapi.orders_for(handle).items() if o["owner"] != handle)
+    assert client.get(f"/orders/{victim}", headers=hdr).json()["owner"] == "ceo"
+    assert client.get("/orders").status_code == 401
