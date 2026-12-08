@@ -3,7 +3,11 @@ package org.masdojo.vaultbank
 import android.os.Bundle
 import android.util.TypedValue
 import android.widget.LinearLayout
+import android.widget.EditText
 import android.widget.ScrollView
+import android.content.Intent
+import android.text.InputType
+import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import kotlin.concurrent.thread
 
@@ -19,24 +23,43 @@ class OrdersActivity : AppCompatActivity() {
     private var token: String? = null
     private lateinit var status: android.widget.TextView
     private lateinit var list: LinearLayout
-    private lateinit var detail: LinearLayout
+    private lateinit var ref: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = BankUi.page(this)
         root.addView(BankUi.appBar(this, "VaultBank"))
         root.addView(BankUi.margin(BankUi.text(this, "Payment orders", 25f, BankUi.INK, true), 28))
-        root.addView(BankUi.margin(BankUi.text(this, "Standing and one-off payments from your everyday account.", 14f, BankUi.MUTED), 7, 18))
+        root.addView(BankUi.margin(BankUi.text(this, "Standing and one-off payments from your everyday account.", 14f, BankUi.MUTED), 7, 6))
+
+        // The app only ever loads orders from the list, so a reference typed by
+        // hand is the only way to reach one that is not yours (the IDOR).
+        val lookup = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        ref = EditText(this).apply {
+            hint = "Order number"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setSingleLine(true)
+            textSize = 15f
+            minHeight = BankUi.dp(this@OrdersActivity, 46)
+            setPadding(BankUi.dp(this@OrdersActivity, 12), 0, BankUi.dp(this@OrdersActivity, 12), 0)
+            background = BankUi.shape(BankUi.WHITE, BankUi.dp(this@OrdersActivity, 6), BankUi.LINE)
+        }
+        val openRef = BankUi.action(this, "Open")
+        lookup.addView(ref, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        lookup.addView(openRef, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            leftMargin = BankUi.dp(this@OrdersActivity, 8)
+        })
+        root.addView(BankUi.margin(lookup, 12, 18))
 
         status = BankUi.text(this, "Loading your orders", 13f, BankUi.BLUE, true)
         root.addView(status)
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(BankUi.margin(list, 6))
-        detail = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(BankUi.margin(detail, 18))
         root.addView(BankUi.margin(BankUi.navBar(this, "Accounts"), 22))
         setContentView(ScrollView(this).apply { addView(root) })
 
+        openRef.setOnClickListener { openTyped() }
+        ref.setOnEditorActionListener { _, _, _ -> openTyped(); true }
         load()
     }
 
@@ -46,11 +69,9 @@ class OrdersActivity : AppCompatActivity() {
             try {
                 val t = StagingApi.signIn(customer)
                 val orders = StagingApi.orders(t)
-                val first = orders.firstOrNull()?.let { StagingApi.order(t, it.id) }
                 runOnUiThread {
                     token = t
                     showOrders(orders)
-                    first?.let(::showDetail)
                 }
             } catch (e: StagingApi.ApiException) {
                 runOnUiThread {
@@ -78,29 +99,18 @@ class OrdersActivity : AppCompatActivity() {
     }
 
     private fun open(id: Int) {
-        val t = token ?: return
-        thread(name = "order") {
-            try {
-                val o = StagingApi.order(t, id)
-                runOnUiThread { showDetail(o) }
-            } catch (e: StagingApi.ApiException) {
-                runOnUiThread {
-                    status.setTextColor(BankUi.DANGER)
-                    status.text = "That order could not be loaded. ${e.message}"
-                }
-            }
-        }
+        if (token == null) return
+        startActivity(Intent(this, OrderDetailActivity::class.java).putExtra(OrderDetailActivity.ORDER_ID, id))
     }
 
-    private fun showDetail(o: StagingApi.Order) {
-        detail.removeAllViews()
-        detail.addView(BankUi.sectionHeading(this, "Order details"))
-        detail.addView(BankUi.margin(BankUi.text(this, o.item, 17f, BankUi.INK, true), 12))
-        detail.addView(BankUi.margin(BankUi.text(this, "\$${o.total}", 22f, BankUi.NAVY, true), 4))
-        detail.addView(BankUi.margin(BankUi.text(this, "Order ${o.id}", 13f, BankUi.MUTED), 4))
-        if (o.note.isNotBlank()) {
-            detail.addView(BankUi.margin(BankUi.text(this, "Reference", 13f, BankUi.MUTED, true), 14))
-            detail.addView(BankUi.margin(BankUi.text(this, o.note, 14f, BankUi.INK), 4))
+    private fun openTyped() {
+        val id = ref.text.toString().trim().toIntOrNull()
+        if (id == null) {
+            status.setTextColor(BankUi.DANGER)
+            status.text = "Enter an order number."
+            return
         }
+        open(id)
     }
+
 }

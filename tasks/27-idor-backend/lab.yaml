@@ -6,10 +6,12 @@ briefing: >
 steps:
   - title: Watch the app load your orders
     body: >
-      The phone shows your payment orders, with the first one opened in full.
-      Tap another order to load it. Each tap is a request to the staging API.
+      The phone lists your payment orders and each row opens one. It also has an
+      **Order number** box: the app only ever loads ids that are in your list,
+      so that box is the only way to ask for one that is not.
     tool: device
     check: {type: foreground, package: org.masdojo.vaultbank}
+    tool: device
   - title: Find the order requests in HTTP history
     body: >
       Open **Proxy → History**. The app signed in (`POST /login`), listed your
@@ -25,8 +27,9 @@ steps:
     check: {type: proxy, source: repeater, method: GET, path: '^/orders/\d+', status: 200}
   - title: Ask for an order that is not yours
     body: >
-      Change the id and send again. Your ids sit next to each other, and another
-      customer's order is a short walk above them. When `owner` is no longer your
+      Walk the id up one at a time and send. Your ids sit next to each other and
+      another customer's order is only a few numbers above them. Try the same
+      numbers in the app's Order number box. When `owner` is no longer your
       handle, the server just disclosed someone else's payment (MASVS-AUTH-1).
     tool: proxy
     check: {type: proxy, source: repeater, path: '^/orders/\d+', status: 200, body: '"owner"\s*:\s*"(?!agent-)'}

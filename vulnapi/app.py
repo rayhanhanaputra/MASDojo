@@ -57,7 +57,8 @@ def orders_for(handle: str) -> dict[int, dict[str, Any]]:
     one belonging to someone else that holds the 071 flag."""
     h = hashlib.sha256(f"orders|{handle}".encode()).hexdigest()
     base = 1000 + int(h[:4], 16) % 8000
-    victim = base + 2 + int(h[4:6], 16) % 37
+    # The victim sits a couple of ids above yours, so walking upward finds it fast.
+    victim = base + 2 + int(h[4:6], 16) % 4
     return {
         base: {"id": base, "owner": handle, "item": "Rent, March", "total": "1450.00", "note": "monthly standing order"},
         base + 1: {"id": base + 1, "owner": handle, "item": "Electricity bill", "total": "86.20", "note": "paid on time"},
