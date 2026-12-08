@@ -21,3 +21,7 @@ submission_schema:
 time_estimate_min: 30
 is_reference: false
 grader_status: implemented
+# Result wording shown to the learner by the seeded grader.
+grading:
+  check: "Admin path matches the one hidden in your build"
+  passed: "You reversed the obfuscation and recovered the admin route the interface never shows."

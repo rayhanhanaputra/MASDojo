@@ -22,3 +22,7 @@ is_reference: true
 grader_status: "implemented"
 app_package: "org.masdojo.vaultbank"
 launch_activity: ".MainActivity"
+# Result wording shown to the learner by the seeded grader.
+grading:
+  check: "API key matches the one compiled into your copy of the app"
+  passed: "Confirmed: the API key ships inside the app, so anyone with the APK can recover it."

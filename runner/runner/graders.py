@@ -175,9 +175,9 @@ def grade_recovered(ctx: GradingContext) -> GradeResult:
         present = path.is_file() and expected.encode() in path.read_bytes()
         checks.append(
             Check(
-                f"value genuinely present in {rel}",
+                f"Value comes from {rel} in your lab",
                 present,
-                f"found in {rel}" if present else f"not found in {rel}",
+                f"Found in {rel}" if present else f"Not found in {rel}",
             )
         )
 
@@ -222,11 +222,14 @@ def grade_seeded_recovered(ctx: GradingContext) -> GradeResult:
     expected = str(spec["answer"])
     submitted = _submitted(ctx)
     matches = constant_time_equals(submitted, expected)
+    copy = _grading_copy(ctx)
     checks = [
         Check(
-            "recovered value is correct (for your seeded target)",
+            copy.get("check") or "Submitted value matches your lab",
             matches,
-            "matches your target's value" if matches else why_wrong(submitted, expected),
+            "Exact match with the value generated for your lab"
+            if matches
+            else why_wrong(submitted, expected),
         )
     ]
     files = spec.get("files", {}) or {}
@@ -234,29 +237,37 @@ def grade_seeded_recovered(ctx: GradingContext) -> GradeResult:
         present = expected in str(files.get(rel, ""))
         checks.append(
             Check(
-                f"value genuinely present in {rel}",
+                f"Value comes from {rel} in your lab",
                 present,
-                f"found in {rel}" if present else f"not found in {rel}",
+                f"Found in {rel}" if present else f"Not found in {rel}",
             )
         )
 
     passed = all(c.passed for c in checks)
     return GradeResult.from_checks(
         checks,
-        (
-            "Technique applied: you recovered your target's own secret."
-            if passed
-            else why_wrong(submitted, expected)
-        ),
-        evidence_items=[
-            EvidenceItem(
-                "seeded target",
-                "note",
-                "This challenge is uniquely seeded to you; a value from another learner will not "
-                "pass. The grader regenerated your target from your seed and compared.",
-            )
-        ],
+        (copy.get("passed") or "Correct. This value came from your own lab.")
+        if passed
+        else why_wrong(submitted, expected),
     )
+
+
+def _grading_copy(ctx: GradingContext) -> dict[str, str]:
+    """The task's own wording for its result, from `grading:` in task.yaml.
+
+    A comparison grader only knows that two strings matched; the task knows what
+    that match proves. Missing or malformed copy falls back to generic wording.
+    """
+    import yaml
+
+    try:
+        meta = yaml.safe_load((ctx.package_dir / "task.yaml").read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError):
+        return {}
+    copy = meta.get("grading") if isinstance(meta, dict) else None
+    if not isinstance(copy, dict):
+        return {}
+    return {k: str(v).strip() for k, v in copy.items() if k in ("check", "passed") and v}
 
 
 def grade_frida_script(ctx: GradingContext) -> GradeResult:

@@ -303,3 +303,36 @@ def test_frida_client_kills_suspended_app_when_script_fails_to_load(monkeypatch)
     with pytest.raises(frida_client.ScriptLoadError):
         client.spawn_and_inject("org.example", "broken(")
     assert killed == [4242] and detached == [True]
+
+
+# ── Seeded result wording ─────────────────────────────────────────────────────
+def test_seeded_result_uses_the_task_wording_and_no_internal_notes():
+    from runner.seeds import generate_challenge
+
+    task = TASKS / "01-lab-setup-check"
+    grade = _load_grader(task).grade
+    seed = "learner-a"
+    token = generate_challenge(task, seed)["answer"]
+
+    ok = grade(GradingContext.build(submission={"flag": token}, package_dir=task, log=logger, seed=seed))
+    assert ok.passed is True
+    assert ok.checks[0].name == "Readiness token matches the one your device sent"
+    assert ok.evidence.startswith("Your rig is ready")
+    # The grader saw nothing but the value: no filler "evidence" for the learner.
+    assert ok.evidence_items == []
+
+    bad = grade(GradingContext.build(submission={"flag": "MASDOJO{nope}"}, package_dir=task, log=logger, seed=seed))
+    assert bad.passed is False and bad.checks[0].name == ok.checks[0].name
+
+
+def test_every_seeded_task_explains_its_own_result():
+    import yaml
+
+    for grader in sorted(TASKS.glob("*/grader/grade.py")):
+        if "grade_seeded_recovered" not in grader.read_text():
+            continue
+        meta = yaml.safe_load((grader.parent.parent / "task.yaml").read_text())
+        copy = meta.get("grading") or {}
+        assert copy.get("check") and copy.get("passed"), grader.parent.parent.name
+        for text in copy.values():
+            assert "—" not in text and "seeded" not in text.lower(), grader.parent.parent.name

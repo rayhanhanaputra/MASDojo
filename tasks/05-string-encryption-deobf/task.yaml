@@ -21,3 +21,7 @@ submission_schema:
 time_estimate_min: 30
 is_reference: false
 grader_status: implemented
+# Result wording shown to the learner by the seeded grader.
+grading:
+  check: "Decrypted reward matches your build"
+  passed: "You replayed the app's own decoder: string encryption only slowed the analysis down."

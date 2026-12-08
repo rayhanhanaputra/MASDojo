@@ -22,3 +22,7 @@ time_estimate_min: 30
 is_reference: false
 grader_status: implemented
 app_package: org.masdojo.vaultbank
+# Result wording shown to the learner by the seeded grader.
+grading:
+  check: "Grant matches the one your broadcast returned"
+  passed: "Confirmed: the exported receiver mints privileged grants for any caller."

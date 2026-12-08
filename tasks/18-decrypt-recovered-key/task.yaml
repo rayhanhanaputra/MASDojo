@@ -19,3 +19,7 @@ submission_schema:
 time_estimate_min: 35
 is_reference: false
 grader_status: implemented
+# Result wording shown to the learner by the seeded grader.
+grading:
+  check: "Decrypted value matches the file stored on your device"
+  passed: "You decrypted the stored file with the key recovered from the app."
