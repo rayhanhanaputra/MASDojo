@@ -1,6 +1,7 @@
 """Importing this package registers every ORM model on Base.metadata."""
 
 from app.models.api_key import ApiKey
+from app.models.certificate import Certificate
 from app.models.hint_usage import HintUsage
 from app.models.instance_config import InstanceConfig
 from app.models.lab_session import LabSession
@@ -12,6 +13,7 @@ from app.models.user import User
 
 __all__ = [
     "ApiKey",
+    "Certificate",
     "HintUsage",
     "InstanceConfig",
     "LabSession",

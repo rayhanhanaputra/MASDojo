@@ -183,3 +183,102 @@ def verify_document(doc: dict[str, Any], trusted_public_key_b64: str | None = No
         "verdict": proof.get("verdict", {}).get("status"),
         "task_id": proof.get("task", {}).get("id"),
     }
+
+
+# ── Shareable certificates ────────────────────────────────────────────────────
+# A certificate is a proof stored at issue time and served at a public link, so
+# a reader verifies it by opening a URL instead of handling a file.
+
+_GRADER_METHOD = {
+    "flag": "Recovered value matched",
+    "static_assert": "Recovered value matched",
+    "frida_assert": "Runtime hook verified on a live device",
+    "network_assert": "Intercepted traffic verified",
+    "patch_assert": "Patched build verified on a live device",
+}
+
+
+class CertificateError(Exception):
+    """Why a certificate cannot be issued, with an HTTP-style status."""
+
+    def __init__(self, status: int, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+def issue_certificate(db: Session, submission: Submission):
+    """Issue (or return the existing) certificate for a passed submission."""
+    import secrets
+
+    from app.models.certificate import Certificate
+
+    if submission.status != "passed":
+        raise CertificateError(409, "Only a passed submission can be certified.")
+    if submission.ai_generated:
+        raise CertificateError(409, "Attempts proposed by the AI mentor are not certified.")
+    existing = db.query(Certificate).filter_by(submission_id=submission.id).one_or_none()
+    if existing is not None:
+        return existing
+    cert = Certificate(
+        id=secrets.token_urlsafe(18),
+        submission_id=submission.id,
+        user_id=submission.user_id,
+        document=build_proof(db, submission),
+    )
+    db.add(cert)
+    try:
+        db.commit()
+    except IntegrityError:  # a concurrent request issued it first
+        db.rollback()
+        return db.query(Certificate).filter_by(submission_id=submission.id).one()
+    db.refresh(cert)
+    return cert
+
+
+def certificate_view(db: Session, cert) -> dict[str, Any]:
+    """The public, re-verified view of a certificate.
+
+    The signature is checked against THIS instance's key on every read, so a
+    stored document that was altered (or signed by another key) shows as not
+    valid. Evidence contents (device logs, which can contain task answers) are
+    never published: only their labels and the SHA-256 the signature covers.
+    """
+    ours = public_key_info(db)
+    result = verify_document(cert.document, trusted_public_key_b64=ours["public_key"])
+    proof = cert.document.get("proof", {}) if isinstance(cert.document, dict) else {}
+    task = proof.get("task") or {}
+    sub = proof.get("submission") or {}
+    verdict = proof.get("verdict") or {}
+    learner = proof.get("learner") or {}
+    return {
+        "id": cert.id,
+        "valid": bool(result.get("valid")),
+        "reason": "Signature verified with this instance's key."
+        if result.get("valid")
+        else str(result.get("reason", "Signature could not be verified.")),
+        "key_id": ours["key_id"],
+        "issued_at": proof.get("issued_at"),
+        "learner": learner.get("display_name") or "Learner",
+        "task": {
+            "id": task.get("id"),
+            "title": task.get("title") or task.get("id"),
+            "masvs": list(task.get("masvs") or []),
+            "method": _GRADER_METHOD.get(str(task.get("success_type")), "Verified by the grader"),
+        },
+        "submitted_at": sub.get("submitted_at"),
+        "graded_at": sub.get("graded_at"),
+        "passed": bool(verdict.get("passed")),
+        "summary": str(verdict.get("summary") or ""),
+        "checks": [
+            {"name": str(c.get("name", "")), "passed": bool(c.get("passed"))}
+            for c in verdict.get("checks") or []
+        ],
+        "evidence": [
+            {
+                "label": str(e.get("label", "")),
+                "kind": str(e.get("kind", "")),
+                "sha256": str(e.get("sha256", "")),
+            }
+            for e in proof.get("evidence_bundle") or []
+        ],
+    }

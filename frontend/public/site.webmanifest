@@ -4,8 +4,8 @@
   "description": "Hands-on Android application security training with live grading.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#070b09",
-  "theme_color": "#070b09",
+  "background_color": "#070a09",
+  "theme_color": "#070a09",
   "icons": [
     {
       "src": "/favicon.svg",

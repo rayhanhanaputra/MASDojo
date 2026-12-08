@@ -3,6 +3,8 @@
 import { authedFetch, request, uploadForm } from "./client";
 import type {
   ApiKeyStatus,
+  CertificateLink,
+  CertificateView,
   HintResponse,
   Provider,
   InstanceConfig,
@@ -90,6 +92,14 @@ export const api = {
   getSubmission: (id: number) => request<Submission>(`/submissions/${id}`),
   listSubmissions: (taskId?: string) =>
     request<Submission[]>(`/submissions${taskId ? `?task_id=${taskId}` : ""}`),
+
+  // shareable certificates
+  issueCertificate: (submissionId: number) =>
+    request<CertificateLink>(`/submissions/${submissionId}/certificate`, { method: "POST" }),
+  revokeCertificate: (submissionId: number) =>
+    request<void>(`/submissions/${submissionId}/certificate`, { method: "DELETE" }),
+  certificate: (certificateId: string) =>
+    request<CertificateView>(`/proof/certificates/${encodeURIComponent(certificateId)}`, { auth: false }),
 
   // settings (BYOK)
   getAiKey: () => request<ApiKeyStatus>("/settings/ai-key"),

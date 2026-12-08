@@ -11,6 +11,7 @@ import { ProfilePage } from "./pages/ProfilePage";
 import { AdminPage } from "./pages/AdminPage";
 import { InstructorPage } from "./pages/InstructorPage";
 import { StudentsPage } from "./pages/StudentsPage";
+import { VerifyPage } from "./pages/VerifyPage";
 import { Spinner, Wordmark } from "./components/ui";
 import type { ReactNode } from "react";
 
@@ -67,6 +68,8 @@ export default function App() {
         path="/register"
         element={soloMode ? <Navigate to="/" replace /> : <RegisterPage />}
       />
+      {/* A shared certificate is public: anyone holding the link can check it. */}
+      <Route path="/verify/:certificateId" element={<VerifyPage />} />
       {/* A task IS its lab: a full-screen workspace, outside the page chrome. */}
       <Route path="/tasks/:taskId/lab" element={<LegacyLabRedirect />} />
       <Route

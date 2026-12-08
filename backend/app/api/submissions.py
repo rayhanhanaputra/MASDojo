@@ -296,6 +296,76 @@ def download_proof(
     return JSONResponse(doc, headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
+def _owned_certifiable(submission_id: int, db: Session, user: User) -> Submission:
+    """The caller's own submission, on an instance where certificates mean something.
+
+    A solo instance runs on the learner's own machine and holds its own signing
+    key, so a certificate from it proves nothing to anyone else: refuse there.
+    """
+    if instance_config.effective_solo_mode(db):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Certificates are issued by a hosted MASDojo instance, not in solo mode.",
+        )
+    submission = db.get(Submission, submission_id)
+    if not submission or submission.user_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Submission not found")
+    return submission
+
+
+def _certificate_link(cert) -> dict[str, str]:
+    return {"id": cert.id, "path": f"/verify/{cert.id}"}
+
+
+@router.get("/{submission_id}/certificate")
+def get_certificate(
+    submission_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict[str, str]:
+    """The submission's existing certificate link, if one was issued."""
+    from app.models.certificate import Certificate
+
+    _owned_certifiable(submission_id, db, user)
+    cert = db.query(Certificate).filter_by(submission_id=submission_id).one_or_none()
+    if cert is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No certificate issued yet")
+    return _certificate_link(cert)
+
+
+@router.post("/{submission_id}/certificate")
+def issue_certificate(
+    submission_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict[str, str]:
+    """Issue a shareable certificate for a passed submission (idempotent)."""
+    submission = _owned_certifiable(submission_id, db, user)
+    try:
+        cert = proof_service.issue_certificate(db, submission)
+    except proof_service.CertificateError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+    logger.info("certificate {} issued for submission {}", cert.id, submission_id)
+    return _certificate_link(cert)
+
+
+@router.delete("/{submission_id}/certificate", status_code=status.HTTP_204_NO_CONTENT)
+def revoke_certificate(
+    submission_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> None:
+    """Revoke the certificate: its public link stops working immediately."""
+    from app.models.certificate import Certificate
+
+    _owned_certifiable(submission_id, db, user)
+    cert = db.query(Certificate).filter_by(submission_id=submission_id).one_or_none()
+    if cert is not None:
+        db.delete(cert)
+        db.commit()
+        logger.info("certificate {} revoked for submission {}", cert.id, submission_id)
+
+
 @router.get("/{submission_id}/stream-token")
 def stream_token(
     submission_id: int,

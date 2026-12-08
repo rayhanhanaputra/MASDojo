@@ -375,3 +375,26 @@ export interface ProxyFlow extends ProxyFlowSummary {
   resp_body?: string;
   error?: string;
 }
+
+/** A shareable certificate link for one passed submission. */
+export interface CertificateLink {
+  id: string;
+  path: string;
+}
+
+/** The public, re-verified view of a shared certificate. */
+export interface CertificateView {
+  id: string;
+  valid: boolean;
+  reason: string;
+  key_id: string;
+  issued_at: string | null;
+  learner: string;
+  task: { id: string | null; title: string | null; masvs: string[]; method: string };
+  submitted_at: string | null;
+  graded_at: string | null;
+  passed: boolean;
+  summary: string;
+  checks: { name: string; passed: boolean }[];
+  evidence: { label: string; kind: string; sha256: string }[];
+}
