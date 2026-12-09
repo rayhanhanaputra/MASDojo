@@ -69,7 +69,7 @@ export function GraderPane({
                       }`}
                     >
                       <span className={`h-2 w-2 shrink-0 rounded-full ${DOT[s.status] ?? "bg-ink-400"}`} />
-                      <span className="flex-1">#{s.id}</span>
+                      <span className="flex-1">#{s.id}{s.ai_generated && <span className="ml-1 text-signal-violet" title="AI attempt, does not count">✦ AI</span>}</span>
                       <span className="tabular-nums text-zinc-500">{when(s).slice(0, 5)}</span>
                     </button>
                   </li>
@@ -108,6 +108,9 @@ function Verdict({ s }: { s: Submission }) {
     <div className="min-h-0 overflow-y-auto p-5">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className={`text-xl font-semibold ${color}`}>{title}</h3>
+        {s.ai_generated && (
+          <span className="text-xs text-signal-violet">✦ AI attempt, does not count toward your progress</span>
+        )}
         {passed && <span className="text-sm tabular-nums text-zinc-400">{s.score} pts</span>}
         <span className="ml-auto text-xs text-zinc-500">
           #{s.id} · {when(s)}

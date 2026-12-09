@@ -11,8 +11,9 @@ import { MissionPanel } from "../components/lab/MissionPanel";
 import { TargetAppCard } from "../components/TargetAppCard";
 import { SubmitForm } from "../components/SubmitForm";
 import { GraderPane } from "../components/lab/GraderPane";
+import { MentorPane } from "../components/lab/MentorPane";
 
-type Pane = "terminal" | "proxy" | "files" | "grader";
+type Pane = "terminal" | "proxy" | "files" | "grader" | "mentor";
 const DONE = new Set(["passed", "failed", "error"]);
 
 /** A task is its lab: mission on the left, the live device in the middle, tools on the right. */
@@ -174,7 +175,7 @@ export function LabWorkspacePage() {
   const agent = status?.agent;
   const ready = prep?.state === "ready";
   const shown = submission ?? history[0] ?? null;
-  const solved = mission?.solved || history.some((h) => h.status === "passed");
+  const solved = mission?.solved || history.some((h) => h.status === "passed" && !h.ai_generated);
   // Previous / next lab in story order (tasks/curriculum.yaml).
   const order = map?.modules.flatMap((m) => m.tasks) ?? [];
   const at = order.indexOf(taskId);
@@ -316,6 +317,10 @@ export function LabWorkspacePage() {
                 />
               )}
             </TabBtn>
+            <TabBtn active={pane === "mentor"} onClick={() => setPane("mentor")}>
+              <span aria-hidden className="mr-1 text-signal-violet">✦</span>
+              Mentor
+            </TabBtn>
           </nav>
           <div className="min-h-0 flex-1">
             <TerminalPane ref={termRef} sessionId={sessionId} visible={pane === "terminal"} />
@@ -324,6 +329,7 @@ export function LabWorkspacePage() {
             {pane === "grader" && (
               <GraderPane current={shown} history={history} onSelect={setSubmission} taskId={taskId} />
             )}
+            <MentorPane key={taskId} taskId={taskId} solved={solved} visible={pane === "mentor"} />
           </div>
         </section>
       </div>

@@ -2,6 +2,8 @@
 
 import { authedFetch, request, uploadForm } from "./client";
 import type {
+  MentorChatResponse,
+  MentorTool,
   ApiKeyStatus,
   CertificateLink,
   CertificateView,
@@ -131,6 +133,13 @@ export const api = {
       "/mentor/attempt",
       { method: "POST", body: { task_id } },
     ),
+
+  // mentor chat: free text is routed by the model; `action` runs a preset directly.
+  mentorChat: (
+    task_id: string,
+    messages: { role: "user" | "assistant"; content: string }[],
+    action?: { tool: MentorTool; args?: Record<string, string> },
+  ) => request<MentorChatResponse>("/mentor/chat", { method: "POST", body: { task_id, messages, action } }),
 
   streamToken: (submissionId: number) =>
     request<{ token: string }>(`/submissions/${submissionId}/stream-token`),

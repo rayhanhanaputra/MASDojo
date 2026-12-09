@@ -398,3 +398,21 @@ export interface CertificateView {
   checks: { name: string; passed: boolean }[];
   evidence: { label: string; kind: string; sha256: string }[];
 }
+
+export type MentorTool = "hint" | "explain" | "ai_attempt" | "review";
+
+export interface MentorCard {
+  type: MentorTool | "notice";
+  content: string;
+  tier?: number | null;
+  is_solution?: boolean;
+  submission_id?: number | null;
+  field?: string | null;
+  candidate?: string | null;
+}
+
+export interface MentorChatResponse {
+  reply: string;
+  card: MentorCard | null;
+  read_terminal: boolean;
+}

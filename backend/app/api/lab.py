@@ -222,7 +222,10 @@ def mission_steps(
     )
     probe = _probe() if (needs_probe and s is not None) else None
     passed = db.query(Submission.id).filter(
-        Submission.user_id == user.id, Submission.task_id == task_id, Submission.status == "passed"
+        Submission.user_id == user.id,
+        Submission.task_id == task_id,
+        Submission.status == "passed",
+        Submission.ai_generated.is_(False),  # an AI attempt passing is not the learner solving it
     )
     solved = passed.first() is not None  # ever (the header badge)
     # The mission's last step only ticks for a pass in THIS lab session.

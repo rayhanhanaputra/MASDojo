@@ -16,6 +16,10 @@ from app.models.user import User
 from app.schemas.mentor import (
     AttemptRequest,
     AttemptResponse,
+    ChatCard,
+    ChatRequest,
+    ChatResponse,
+    ChatTurn,
     ExplainRequest,
     ExplainResponse,
     HintRequest,
@@ -24,9 +28,10 @@ from app.schemas.mentor import (
     ReviewResponse,
 )
 from app.services import key_manager
-from app.services.ai import mentor
+from app.services import lab_bridge, lab_session
+from app.services.ai import mentor, mentor_chat
 from app.services import instance_config
-from app.services.ai.provider import AIError
+from app.services.ai.provider import AIError, ChatMessage
 from app.services.queue import enqueue_grading_job
 from app.services.ratelimit import enforce_mentor_rate_limit
 
@@ -106,7 +111,12 @@ def attempt(
     task = _require_task(db, body.task_id)
     if task.grader_status != "implemented":
         raise HTTPException(status.HTTP_409_CONFLICT, "This task's grader is not implemented yet.")
-    provider = _require_provider(db, user)
+    return _run_attempt(db, user, task, _require_provider(db, user))
+
+
+def _run_attempt(db: Session, user: User, task: Task, provider) -> AttemptResponse:
+    if task.grader_status != "implemented":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This task's grader is not implemented yet.")
     try:
         payload, _raw = mentor.propose_solution(task, provider)
     except AIError as exc:
@@ -150,14 +160,7 @@ def review(
 ) -> ReviewResponse:
     task = _require_task(db, body.task_id)
     # The post-task review is only meaningful (and only honest) after a real PASS.
-    passed = db.scalar(
-        select(Progress.passed).where(
-            Progress.user_id == user.id,
-            Progress.task_id == body.task_id,
-            Progress.passed.is_(True),
-        )
-    )
-    if not passed:
+    if not _passed(db, user, task.id):
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
             "Post-task review unlocks after you pass this task.",
@@ -168,3 +171,95 @@ def review(
     except AIError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"AI provider error: {exc}")
     return ReviewResponse(review=text)
+
+
+def _passed(db: Session, user: User, task_id: str) -> bool:
+    return bool(
+        db.scalar(
+            select(Progress.passed).where(
+                Progress.user_id == user.id,
+                Progress.task_id == task_id,
+                Progress.passed.is_(True),
+            )
+        )
+    )
+
+
+def _terminal(db: Session, user: User, task_id: str) -> str | None:
+    """The learner's lab terminal transcript for this task, or None when no lab is open for it."""
+    s = lab_session.get_active(db, user)
+    if s is None or s.task_id != task_id:
+        return None
+    return lab_bridge.terminal_text(s.id)
+
+
+def _last_user(messages: list[ChatTurn]) -> str:
+    return next((m.content for m in reversed(messages) if m.role == "user"), "")
+
+
+def _run_tool(
+    db: Session, user: User, task: Task, provider, tool: str, args: dict, messages: list[ChatTurn]
+) -> ChatCard:
+    """Run one mentor action. Gates are the same as the dedicated routes; a gate
+    that refuses becomes a notice card instead of failing the whole chat turn."""
+    try:
+        if tool == "hint":
+            attempt = str(args.get("attempt") or _last_user(messages))[:8000]
+            tier, text, is_solution = mentor.generate_hint(db, user, task, provider, attempt, "")
+            return ChatCard(type="hint", content=text, tier=tier, is_solution=is_solution)
+        if tool == "explain":
+            snippet = str(args.get("snippet") or _last_user(messages))[:12000]
+            if not snippet.strip():
+                return ChatCard(type="notice", content="Paste the code or error you want explained.")
+            return ChatCard(type="explain", content=mentor.explain_snippet(task, provider, snippet))
+        if tool == "review":
+            if not _passed(db, user, task.id):
+                return ChatCard(type="notice", content="The remediation review unlocks after you pass this task.")
+            return ChatCard(type="review", content=mentor.post_task_review(task, provider))
+        if tool == "ai_attempt":
+            a = _run_attempt(db, user, task, provider)
+            return ChatCard(
+                type="ai_attempt",
+                content=a.note,
+                submission_id=a.submission_id,
+                field=a.field,
+                candidate=a.candidate,
+            )
+    except HTTPException as exc:
+        if exc.status_code == status.HTTP_502_BAD_GATEWAY:
+            raise
+        return ChatCard(type="notice", content=str(exc.detail))
+    raise HTTPException(status.HTTP_400_BAD_REQUEST, f"unknown mentor action '{tool}'")
+
+
+@router.post("/chat", response_model=ChatResponse)
+def chat(
+    body: ChatRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> ChatResponse:
+    """The mentor as a chat. Free text is routed by the model, which may run one
+    mentor action (or read the lab terminal first); a preset card passes
+    ``action`` and runs that action directly."""
+    task = _require_task(db, body.task_id)
+    provider = _require_provider(db, user)
+    try:
+        if body.action is not None:
+            card = _run_tool(db, user, task, provider, body.action.tool, body.action.args, body.messages)
+            return ChatResponse(reply="", card=card)
+        history = [ChatMessage(role=m.role, content=m.content) for m in body.messages if m.content.strip()]
+        if not history or history[-1].role != "user":
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "send a message first")
+        reply, tool, args, read = mentor_chat.converse(
+            task,
+            provider,
+            history,
+            solved=_passed(db, user, task.id),
+            terminal=_terminal(db, user, task.id),
+        )
+        card = _run_tool(db, user, task, provider, tool, args, body.messages) if tool else None
+    except AIError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"AI provider error: {exc}")
+    if not reply and card is None:
+        reply = "Sorry, I didn't get that. Could you rephrase?"
+    return ChatResponse(reply=reply, card=card, read_terminal=read)
