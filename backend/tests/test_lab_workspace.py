@@ -241,3 +241,36 @@ def test_session_review_lists_commands_failures_and_coaching():
     assert "failed more than once" in text and "Filter it" in text and "decoded in the terminal" in text
     assert r["summary"] == {"commands": 4, "failed": 2, "steps_done": 1, "steps_total": 2, "hints_used": 0}
     assert review("", [])["commands"] == []
+
+
+def test_hosted_terminal_reuses_the_agent_device_without_a_pool(client, auth_headers, monkeypatch):
+    """On a Mac there is no device pool; a hosted lab must still get a shell with
+    the device, not a silent no-terminal fallback."""
+    import app.api.lab as lab
+    from app.services import docker_lab, instance_config
+
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(instance_config, "lab_allow_device_hosted", lambda db: True)
+    monkeypatch.setattr(instance_config, "effective_solo_mode", lambda db: False)
+    monkeypatch.setattr(instance_config, "get_config", lambda db: SimpleNamespace(
+        lab_emulator_adb_port=5037, lab_mem_limit="512m", lab_cpu_limit="1.5", lab_pids_limit=256
+    ))
+    monkeypatch.setattr(lab.device_pool, "allocate", lambda *a, **k: None)
+    monkeypatch.setattr(lab.lab_bridge, "agent_status", lambda: {"serial": "emulator-5554", "device_online": True})
+
+    seen = {}
+
+    def fake_create(session_id, **kwargs):
+        seen.update(kwargs)
+        return "lab-session-x"
+
+    monkeypatch.setattr(docker_lab, "ensure_session_container", fake_create)
+
+    sess = SimpleNamespace(id=1, user_id=1, task_id="01-lab-setup-check", device_serial="emulator-5554")
+    argv, notice = lab._resolve_command(sess, False, None)
+    assert argv[:3] == ["docker", "exec", "-it"]
+    assert "ANDROID_SERIAL=emulator-5554" in argv
+    assert seen["network"] == "bridge" and seen["extra_hosts"] is True
+    assert seen["adb_socket"].endswith(":5037")
+    assert notice is None  # a working shell needs no banner

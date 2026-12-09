@@ -515,9 +515,11 @@ class LabAgent:
         self.dev.sh("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard", timeout=10)
         self.dev.sh(f"am force-stop {shlex.quote(package)}", timeout=15)
         fg = ""
+        # A cold start on a busy emulator can exceed `am start -W`'s own wait, so
+        # give the launch room and poll for the foreground rather than assume it.
         for _attempt in range(2):
             self._start(active)
-            for _ in range(16):
+            for _ in range(60):
                 fg = self.dev.foreground()
                 if fg == package:
                     return
@@ -528,18 +530,18 @@ class LabAgent:
         package, activity, extras = active["package"], active.get("activity"), active.get("extras") or {}
         if activity:
             args = "".join(f" --es {shlex.quote(str(k))} {shlex.quote(str(v))}" for k, v in extras.items())
-            self.dev.sh(f"am start -W -n {shlex.quote(package + '/' + activity)}{args}", timeout=30)
+            self.dev.sh(f"am start -W -n {shlex.quote(package + '/' + activity)}{args}", timeout=60)
         else:
             # `monkey` silently injects nothing on some images; resolve the
             # launcher activity and start it explicitly instead.
             out = self.dev.sh(
                 f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {shlex.quote(package)}",
-                timeout=20,
+                timeout=30,
             )
             comp = out.strip().splitlines()[-1].strip() if out.strip() else ""
             if "/" not in comp:
                 raise RuntimeError(f"{package} has no launcher activity")
-            self.dev.sh(f"am start -W -n {shlex.quote(comp)}", timeout=30)
+            self.dev.sh(f"am start -W -n {shlex.quote(comp)}", timeout=60)
 
     def _register_sinks(self, device: dict) -> None:
         """Responses for the scenario's stand-in hosts (*.example, ...)."""

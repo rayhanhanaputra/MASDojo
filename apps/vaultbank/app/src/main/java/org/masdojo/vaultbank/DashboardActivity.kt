@@ -50,6 +50,8 @@ class DashboardActivity : AppCompatActivity() {
         root.addView(BankUi.margin(orders, 12))
         val security = BankUi.action(this, "Review device security")
         root.addView(BankUi.margin(security, 10))
+        val offline = BankUi.action(this, "Install for offline work")
+        root.addView(BankUi.margin(offline, 10))
         root.addView(BankUi.margin(BankUi.navBar(this, "Home"), 22))
         setContentView(ScrollView(this).apply { addView(root) })
 
@@ -79,6 +81,7 @@ class DashboardActivity : AppCompatActivity() {
         }
         support.setOnClickListener { startActivity(Intent(this, WebViewActivity::class.java)) }
         orders.setOnClickListener { startActivity(Intent(this, OrdersActivity::class.java)) }
+        offline.setOnClickListener { startActivity(Intent(this, DownloadsActivity::class.java)) }
         security.setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("vaultbank://rasplab"))) }
     }
 

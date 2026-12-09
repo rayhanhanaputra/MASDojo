@@ -75,6 +75,7 @@ def ensure_session_container(
     session_id: int,
     network: str = "none",
     adb_socket: str | None = None,
+    extra_hosts: bool = False,
     mem: str = "512m",
     cpus: str = "1.5",
     pids: int = 256,
@@ -121,6 +122,11 @@ def ensure_session_container(
         # Read-only root; writable scratch is tmpfs (wiped with the container).
         # tmpfs mounts default to root-owned, so set uid/gid to labuser (1000)
         # or the unprivileged user couldn't write to its own workspace.
+        # docker exec has no TTY of its own here, so bash sourced as a login
+        # shell would read EOF and exit before the learner sees a prompt. Keep
+        # the process in the foreground: the backend hands it a real PTY.
+        "--env",
+        "BASH_ENV=/etc/masdojo/bashrc",
         "--read-only",
         "--tmpfs",
         "/work:rw,nosuid,nodev,size=2g,uid=1000,gid=1000,mode=0700",
@@ -143,6 +149,16 @@ def ensure_session_container(
         args += ["-v", f"{base}/tasks:/targets/tasks:ro"]
     if settings.lab_task_store_volume:
         args += ["-v", f"{settings.lab_task_store_volume}:/targets/task-store:ro"]
+    if extra_hosts:
+        # Reusing the host's device (no emulator pool): reach the operator's adb
+        # server through the host gateway. Only adb is opened, nothing else.
+        args += ["--add-host", "host.docker.internal:host-gateway"]
+        # The API steps use the emulator's address for the host, 10.0.2.2:8091,
+        # which does not exist inside a container. An alias under that name
+        # resolves to BOTH an IPv4 and an IPv6 gateway entry, and the IPv6 one is
+        # unroutable here, so the name form (no IPv6 entry) is the reliable one:
+        # scripts get 10.0.2.2 from the entrypoint instead.
+        args += ["--add-host", "vulnapi:host-gateway"]
     if adb_socket:
         # The pool's adb endpoint reaches ONLY this session's device (it lives on
         # the dedicated network above); no host-gateway, no shared adb server.

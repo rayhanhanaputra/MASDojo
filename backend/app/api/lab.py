@@ -504,6 +504,21 @@ def _resolve_ws_user(token: str | None, db: Session) -> User | None:
     return user if user and user.is_active else None
 
 
+_HOST_GATEWAY = "host.docker.internal"
+
+
+def _host_agent_device(sess) -> str | None:
+    """The serial the device agent is attached to, when it is this session's
+    device and it is online. None keeps the container isolated for static work."""
+    hb = lab_bridge.agent_status() or {}
+    serial = hb.get("serial")
+    if not serial or not hb.get("device_online"):
+        return None
+    if sess.device_serial and sess.device_serial != serial:
+        return None
+    return serial if lab_session.valid_serial(serial) else None
+
+
 def _lab_container_running() -> bool:
     """True if the isolated lab container is up and reachable via docker."""
     if not settings.lab_container:
@@ -545,16 +560,33 @@ def _resolve_command(sess, solo: bool, db: Session) -> tuple[list[str] | None, s
             binding = device_pool.allocate(sess.id, sess.user_id, db)
             if binding is not None:
                 network, adb_socket, serial = binding.network, binding.adb_socket, binding.serial
+            elif _host_agent_device(sess):
+                # No emulator container pool (a Mac has no /dev/kvm). The device
+                # agent runs next to a real emulator on the host, so reuse it:
+                # the session container joins the host gateway and points adb at
+                # the operator's adb server. Reachable, still not the host
+                # bridge, and only when the agent reports the device online.
+                serial = _host_agent_device(sess)
+                # Plain bridge (not "none"): the container needs a route to the
+                # host gateway for adb. Host services stay unpublished, so all it
+                # reaches is the operator's adb server.
+                network = "bridge"
+                port = instance_config.get_config(db).lab_emulator_adb_port
+                adb_socket = f"tcp:{_HOST_GATEWAY}:{port}"
+                # The shell is self-explanatory; only speak up when something is
+                # actually missing (handled below).
+                notice = None
             else:
                 notice = (
-                    "[lab] device access is enabled but no device is available "
-                    "(the KVM device pool is not provisioned). Static-analysis tools only."
+                    "Device access is on but no device is available, so this shell "
+                    "has static-analysis tools only."
                 )
         cfg = instance_config.get_config(db)
         name = docker_lab.ensure_session_container(
             sess.id,
             network=network,
             adb_socket=adb_socket,
+            extra_hosts=(network == "bridge"),
             mem=cfg.lab_mem_limit,
             cpus=cfg.lab_cpu_limit,
             pids=cfg.lab_pids_limit,
@@ -562,7 +594,13 @@ def _resolve_command(sess, solo: bool, db: Session) -> tuple[list[str] | None, s
         if not name:
             return None, None
         bootstrap = f"cd /work && exec {_inner_command(serial)}"
-        return ["docker", "exec", "-i", name, "bash", "-lc", bootstrap], notice
+        env = ["-e", f"TASK={sess.task_id}"]
+        if serial:
+            env += ["-e", f"ANDROID_SERIAL={serial}"]
+        # `-i -t` together: `-t` gives the inner process the terminal the backend
+        # already holds on a PTY, so bash gets job control instead of warning
+        # "cannot set terminal process group".
+        return ["docker", "exec", "-it", *env, name, "bash", "-lc", bootstrap], notice
 
     # Solo: single trusted operator on their own machine.
     agent = lab_bridge.agent_status() or {}
@@ -604,7 +642,7 @@ async def terminal(
     if argv is None:
         await ws.accept()
         await ws.send_text(
-            "\r\n[lab] no isolated lab workstation is running. Start it with "
+            "\r\nNo lab workstation is running. Start it with "
             "`docker compose --profile lab up -d lab`.\r\n"
         )
         await ws.close(code=1011)
@@ -633,7 +671,7 @@ async def terminal(
             start_new_session=True,
         )
     except FileNotFoundError:
-        await ws.send_text(f"\r\n[lab] command not found: {argv[0]}\r\n")
+        await ws.send_text(f"\r\nCommand not found: {argv[0]}\r\n")
         await ws.close(code=1011)
         os.close(master_fd)
         os.close(slave_fd)

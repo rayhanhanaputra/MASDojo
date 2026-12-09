@@ -96,10 +96,13 @@ services:
     # intentionally-vulnerable service must never see the backend's secrets.
     environment:
       INSTALL_SALT: ${INSTALL_SALT:-}
+    # Bind on IPv4 explicitly. Docker Desktop otherwise publishes on IPv6 only,
+    # and the host gateway that session containers dial is an IPv4 address, so
+    # the lab terminal could not reach the API.
     ports:
-      - "8091:8091"
+      - "0.0.0.0:8091:8091"
       # The Pulse app (task 26) talks to its API at <host>:8090.
-      - "8090:8091"
+      - "0.0.0.0:8090:8091"
 
   # Requires a KVM-enabled host. Comment out if /dev/kvm is unavailable and run
   # the runner on bare metal instead (docs/architecture.md#runner-on-bare-metal).

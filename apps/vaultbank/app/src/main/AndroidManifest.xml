@@ -33,6 +33,7 @@
              the lab opens it with a root `am start`, the user from the dashboard. -->
         <activity android:name=".OrdersActivity" android:exported="false" />
         <activity android:name=".OrderDetailActivity" android:exported="false" />
+        <activity android:name=".DownloadsActivity" android:exported="false" />
 
         <!-- VULNERABILITY (MASVS-PLATFORM-1, task 20): the admin console is
              exported with a deep link and no permission guard, so any app (or
