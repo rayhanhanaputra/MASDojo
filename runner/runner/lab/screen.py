@@ -2,7 +2,8 @@
 
 Frames go out as JPEG on a Redis pubsub channel (the backend relays them to the
 browser over a WebSocket); input events come back on a Redis list. Frames are
-only produced while somebody is watching (the backend keeps `VIEWERS` alive).
+only produced while somebody is watching that device (the backend keeps
+it in the WATCHED set).
 """
 
 from __future__ import annotations
@@ -50,6 +51,7 @@ class Screen:
 
     def __init__(self, serial: str, sdk_root: Path, adb_bin: str, rbin: redis.Redis) -> None:
         self.serial = serial
+        self.slot = keys.slot_of(serial)
         self.adb_bin = adb_bin
         self.r = rbin
         self.grpc = None
@@ -89,11 +91,13 @@ class Screen:
             self.width, self.height = 1080, 2400
 
     def _watching(self) -> bool:
-        return bool(self.r.exists(keys.VIEWERS))
+        # Watched per device, so three learners on three phones cost three
+        # streams and an unwatched phone costs none.
+        return bool(self.r.sismember(keys.AGGREGATE, self.slot))
 
     def _publish(self, jpg: bytes) -> None:
-        self.r.set(keys.SCREEN_LAST, jpg, ex=60)
-        self.r.publish(keys.SCREEN_CH, jpg)
+        self.r.set(keys.screen_last(self.slot), jpg, ex=60)
+        self.r.publish(keys.screen_ch(self.slot), jpg)
 
     # ── frames ─────────────────────────────────────────────────────────────
     def run_frames(self, stop: threading.Event) -> None:
@@ -134,7 +138,7 @@ class Screen:
             if not png:
                 return
             h = hashlib.sha1(png).digest()
-            if h == getattr(self, "_last_hash", None) and self.r.exists(keys.SCREEN_LAST):
+            if h == getattr(self, "_last_hash", None) and self.r.exists(keys.screen_last(self.slot)):
                 return
             self._last_hash = h
             img = Image.open(io.BytesIO(png)).convert("RGB")
@@ -147,7 +151,7 @@ class Screen:
     def run_input(self, stop: threading.Event, rtext: redis.Redis) -> None:
         down_at: tuple[int, int, float] | None = None
         while not stop.is_set():
-            item = rtext.blpop([keys.INPUT_Q], timeout=1)
+            item = rtext.blpop([keys.input_q(self.slot)], timeout=1)
             if not item:
                 continue
             try:

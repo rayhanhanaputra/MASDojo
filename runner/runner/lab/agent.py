@@ -44,7 +44,7 @@ from runner.seeds import derive_seed, generate_challenge
 
 TASK_ID_RE = re.compile(r"^[0-9a-z][0-9a-z-]{1,80}$")
 DEFAULT_PACKAGE = "org.masdojo.vaultbank"
-PROXY_PORT = int(os.environ.get("LAB_PROXY_PORT", "8082"))
+DEFAULT_PROXY_PORT = int(os.environ.get("LAB_PROXY_PORT", "8082"))
 REPO_ROOT = config.tasks_root.parent
 ADB = os.environ.get("ADB", "adb")
 
@@ -79,8 +79,9 @@ class Device:
 class ProxyProcess:
     """The lab's mitmdump, bound to the host loopback (the emulator reaches it as 10.0.2.2)."""
 
-    def __init__(self, port: int) -> None:
+    def __init__(self, port: int, slot: str) -> None:
         self.port = port
+        self.slot = slot
         self.proc: subprocess.Popen | None = None
 
     def alive(self) -> bool:
@@ -103,7 +104,7 @@ class ProxyProcess:
             "--set", "connection_strategy=lazy",
             "--set", "block_global=false",
         ]
-        env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[2]))
+        env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[2]), LAB_SLOT=self.slot)
         logger.info("starting lab proxy on 127.0.0.1:{}", self.port)
         self.proc = subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         for _ in range(50):
@@ -235,35 +236,75 @@ def send_raw_via_proxy(raw: str, scheme: str, host: str, port: int, port_proxy: 
     return b"".join(chunks).decode("utf-8", "replace"), int((time.time() - t0) * 1000)
 
 
+class LabDevice:
+    """One emulator plus its private stream and intercepting proxy."""
+
+    def __init__(self, serial: str) -> None:
+        self.serial = serial
+        self.slot = keys.slot_of(serial)
+        self.dev = Device(serial)
+        self.port = keys.proxy_port(self.slot)
+        self.proxy = ProxyProcess(self.port, self.slot)
+        self.screen = None
+
+    def start(self, stop: threading.Event, rbin: redis.Redis) -> None:
+        from runner.lab.screen import Screen
+
+        self.screen = Screen(self.serial, config.android_sdk_root, ADB, rbin)
+        threading.Thread(target=self.screen.run_frames, args=(stop,), daemon=True).start()
+        threading.Thread(target=self.screen.run_input, args=(stop, rbin), daemon=True).start()
+        try:
+            self.proxy.ensure()
+        except Exception as exc:  # noqa: BLE001
+            logger.error("proxy for {} failed to start: {}", self.serial, exc)
+
+    def stop(self) -> None:
+        self.proxy.stop()
+
+    def info(self) -> dict:
+        mode = self.screen.mode if self.screen else None
+        return {
+            "serial": self.serial, "port": self.port, "slot": self.slot, "screen": mode,
+            "width": self.screen.width if self.screen else 0,
+            "height": self.screen.height if self.screen else 0,
+            "proxy_alive": self.proxy.alive(), "device_online": self.dev.online(),
+        }
+
+
 class LabAgent:
     def __init__(self) -> None:
         self.r = redis.Redis.from_url(config.redis_url, decode_responses=True)
         self.rb = redis.Redis.from_url(config.redis_url, decode_responses=False)
-        self.serial = config.emulator_serial
-        self.dev = Device(self.serial)
-        self.proxy = ProxyProcess(PROXY_PORT)
+        # One agent per host, one LabDevice per emulator found on it. Sessions
+        # are pinned to a device by the backend; the two never drift (a session
+        # falling back to another phone would show the wrong screen).
+        serials = config.emulator_serials or [config.emulator_serial]
+        self.devices: dict[str, LabDevice] = {s: LabDevice(s) for s in serials if s}
+        self.serial = next(iter(self.devices), config.emulator_serial)
         self.stop = threading.Event()
-        self.pool = ThreadPoolExecutor(max_workers=4)
-        self.prep_lock = threading.Lock()
-        self.screen = None
+        self.pool = ThreadPoolExecutor(max_workers=8)
+        self.dev_locks: dict[str, threading.Lock] = {s: threading.Lock() for s in self.devices}
+
+    def device_for(self, serial: str | None) -> LabDevice:
+        return self.devices.get(serial or "") or self.devices[self.serial]
+
+    def _session_serials(self) -> set[str]:
+        try:
+            return set(self.r.hvals(keys.SESSION_DEV))
+        except Exception:  # noqa: BLE001
+            return set()
 
     # ── lifecycle ──────────────────────────────────────────────────────────
     def run(self) -> None:
-        from runner.lab.screen import Screen
-
         signal.signal(signal.SIGTERM, lambda *_: self.stop.set())
-        logger.info("lab agent: device {} (repo {})", self.serial, REPO_ROOT)
-        self.screen = Screen(self.serial, config.android_sdk_root, ADB, self.rb)
-        logger.info("screen via {} ({}x{})", self.screen.mode, self.screen.width, self.screen.height)
-        try:
-            self.proxy.ensure()
-        except Exception as exc:  # noqa: BLE001
-            logger.error("lab proxy failed to start: {}", exc)
+        logger.info("lab agent: devices {} (repo {})", ", ".join(self.devices), REPO_ROOT)
+        for d in self.devices.values():
+            d.start(self.stop, self.rb)
+            logger.info("{}: screen via {} ({}x{})", d.serial, d.screen.mode, d.screen.width, d.screen.height)
         threads = [
-            threading.Thread(target=self.screen.run_frames, args=(self.stop,), daemon=True),
-            threading.Thread(target=self.screen.run_input, args=(self.stop, self.r), daemon=True),
             threading.Thread(target=self._heartbeat, daemon=True),
             threading.Thread(target=self._keeper, daemon=True),
+            threading.Thread(target=self._reaper, daemon=True),
         ]
         for t in threads:
             t.start()
@@ -276,35 +317,55 @@ class LabAgent:
             pass
         finally:
             self.stop.set()
-            self.proxy.stop()
+            for d in self.devices.values():
+                d.stop()
+
+    def _reaper(self) -> None:
+        """Clear proxy routing on phones no session is pinned to any more."""
+        while not self.stop.is_set():
+            self.stop.wait(6)
+            pinned = self._session_serials()
+            for d in self.devices.values():
+                if d.serial in pinned or self.r.exists(keys.DEVICE_BUSY):
+                    continue
+                try:
+                    if d.dev.online() and d.dev.sh("settings get global http_proxy", timeout=10).strip() != ":0":
+                        d.dev.sh("settings put global http_proxy :0", timeout=10)
+                except Exception:  # noqa: BLE001
+                    pass
 
     def _heartbeat(self) -> None:
         while not self.stop.is_set():
+            devices = [d.info() for d in self.devices.values()]
+            first = devices[0] if devices else {}
             hb = {
                 "ts": time.time(),
-                "serial": self.serial,
-                "device_online": self.dev.online(),
-                "screen": self.screen.mode if self.screen else None,
-                "width": self.screen.width if self.screen else 0,
-                "height": self.screen.height if self.screen else 0,
-                "proxy_port": PROXY_PORT,
-                "proxy_alive": self.proxy.alive(),
+                # Kept for older backends: the first device, flat.
+                "serial": first.get("serial"),
+                "device_online": first.get("device_online"),
+                "screen": first.get("screen"),
+                "width": first.get("width"),
+                "height": first.get("height"),
+                "proxy_port": first.get("port"),
+                "proxy_alive": first.get("proxy_alive"),
+                "devices": devices,
             }
             self.r.set(keys.AGENT, json.dumps(hb), ex=15)
             self.stop.wait(4)
 
     def _keeper(self) -> None:
         """While a lab session is active, keep the proxy up and the device routed through it."""
-        want = f"10.0.2.2:{PROXY_PORT}"
         while not self.stop.is_set():
             self.stop.wait(3)
             try:
-                if not self.r.exists(keys.ACTIVE) or self.r.exists(keys.DEVICE_BUSY):
+                if not self._session_serials() or self.r.exists(keys.DEVICE_BUSY):
                     continue
-                self.proxy.ensure()
-                cur = self.dev.sh("settings get global http_proxy", timeout=10).strip()
-                if cur != want:
-                    self.dev.sh(f"settings put global http_proxy {want}", timeout=10)
+                for d in self.devices.values():
+                    want = f"10.0.2.2:{d.port}"
+                    d.proxy.ensure()
+                    cur = d.dev.sh("settings get global http_proxy", timeout=10).strip()
+                    if cur != want:
+                        d.dev.sh(f"settings put global http_proxy {want}", timeout=10)
             except Exception as exc:  # noqa: BLE001
                 logger.debug("keeper: {}", exc)
 
@@ -333,20 +394,25 @@ class LabAgent:
         doc = {"state": state, "stages": stages, "error": error, "ts": time.time()}
         self.r.set(keys.PREP.format(session=session), json.dumps(doc), ex=6 * 3600)
 
-    def op_prepare(self, session_id: int, user_id: int, task_id: str) -> dict:
-        with self.prep_lock:
-            return self._prepare(int(session_id), int(user_id), task_id)
+    def op_prepare(self, session_id: int, user_id: int, task_id: str, serial: str | None = None) -> dict:
+        d = self.device_for(serial)
+        with self.dev_locks[d.serial]:
+            try:
+                return self._prepare(int(session_id), int(user_id), task_id, d)
+            finally:
+                self.r.hset(keys.SESSION_DEV, str(session_id), d.serial)
 
-    def _prepare(self, session_id: int, user_id: int, task_id: str) -> dict:
+    def _prepare(self, session_id: int, user_id: int, task_id: str, d: LabDevice) -> dict:
+        dev = d.dev
         pkg_dir, meta = task_meta(task_id)
         package, apk, activity = target_for(pkg_dir, meta)
         spec = generate_challenge(pkg_dir, derive_seed(user_id, task_id)) or {}
         device = spec.get("device") or {}
         labels = [
-            ("device", f"Attach to {self.serial}"),
+            ("device", f"Attach to {d.serial}"),
             ("app", f"Install {package}"),
             ("frida", "frida-server on the device"),
-            ("proxy", f"Route the device through the lab proxy (10.0.2.2:{PROXY_PORT})"),
+            ("proxy", f"Route the device through the lab proxy (10.0.2.2:{d.port})"),
             ("data", "Plant your per-learner data on the device"),
             ("launch", f"Launch {package}"),
         ]
@@ -360,6 +426,7 @@ class LabAgent:
 
         active = {
             "session_id": session_id, "user_id": user_id, "task_id": task_id,
+            "serial": d.serial, "slot": d.slot, "proxy_port": d.port,
             "package": package, "activity": activity, "extras": spec.get("launch_extras") or {},
         }
         self.r.set(keys.ACTIVE, json.dumps(active))
@@ -367,46 +434,46 @@ class LabAgent:
         current = "device"
         try:
             step("device", "running")
-            if not self.dev.online():
-                raise RuntimeError(f"{self.serial} is offline. Start it with `make avd-up`.")
-            boot = self.dev.sh("getprop sys.boot_completed", timeout=10).strip()
+            if not dev.online():
+                raise RuntimeError(f"{d.serial} is offline. Start it with `make avd-up`.")
+            boot = dev.sh("getprop sys.boot_completed", timeout=10).strip()
             if boot != "1":
                 raise RuntimeError("the emulator is still booting, try again in a moment")
-            rel = self.dev.sh("getprop ro.build.version.release", timeout=10).strip()
+            rel = dev.sh("getprop ro.build.version.release", timeout=10).strip()
             step("device", "done", f"Android {rel}, root shell")
 
             current = "app"
             step("app", "running")
-            step("app", "done", self._ensure_installed(package, apk))
+            step("app", "done", self._ensure_installed(package, apk, dev))
 
             current = "frida"
             step("frida", "running")
-            step("frida", "done", self._ensure_frida())
+            step("frida", "done", self._ensure_frida(dev))
 
             current = "proxy"
             step("proxy", "running")
-            self.proxy.ensure()
-            self.dev.sh(f"settings put global http_proxy 10.0.2.2:{PROXY_PORT}", timeout=10)
-            step("proxy", "done", f"HTTP and the scenario's HTTPS via the lab proxy; {self._ensure_ca()}")
+            d.proxy.ensure()
+            dev.sh(f"settings put global http_proxy 10.0.2.2:{d.port}", timeout=10)
+            step("proxy", "done", f"HTTP and the scenario's HTTPS via the lab proxy; {self._ensure_ca(dev)}")
 
             current = "data"
             step("data", "running")
-            step("data", "done", self._plant(package, device) or "nothing to plant for this task")
+            step("data", "done", self._plant(package, device, dev) or "nothing to plant for this task")
 
             current = "launch"
             step("launch", "running")
-            self._launch(active)
+            self._launch(active, d)
             step("launch", "done", f"{package} is in the foreground")
             self._progress(session_id, stages, "ready")
-            self._emit_traffic(device, delay=2.0)
+            self._emit_traffic(device, d, delay=2.0)
             return {"state": "ready"}
         except Exception as exc:  # noqa: BLE001
             step(current, "error", str(exc)[:300])
             self._progress(session_id, stages, "error", str(exc)[:300])
             raise
 
-    def _ensure_installed(self, package: str, apk: Path | None) -> str:
-        installed = bool(self.dev.sh(f"pm path {shlex.quote(package)}", timeout=20).strip())
+    def _ensure_installed(self, package: str, apk: Path | None, dev: Device) -> str:
+        installed = bool(dev.sh(f"pm path {shlex.quote(package)}", timeout=20).strip())
         if apk is None:
             if installed:
                 return "already installed"
@@ -415,16 +482,16 @@ class LabAgent:
         marker = f"masdojo:lab:installed:{self.serial}:{package}"
         if installed and self.r.get(marker) == digest:
             return "already installed (up to date)"
-        out = self.dev.run("install", "-r", "-g", str(apk), timeout=180)
+        out = dev.run("install", "-r", "-g", str(apk), timeout=180)
         if "Success" not in out:
-            self.dev.run("uninstall", package, timeout=60)
-            out = self.dev.run("install", "-r", "-g", str(apk), timeout=180)
+            dev.run("uninstall", package, timeout=60)
+            out = dev.run("install", "-r", "-g", str(apk), timeout=180)
             if "Success" not in out:
                 raise RuntimeError(f"install failed: {out.strip()[-300:]}")
         self.r.set(marker, digest)
         return f"installed {apk.name}"
 
-    def _ensure_ca(self) -> str:
+    def _ensure_ca(self, dev: Device) -> str:
         """Trust the lab proxy's CA on the device (user store, like installing
         Burp's certificate), so HTTPS to the scenario's hosts can be decrypted.
         Apps that only trust system CAs, or pin, still refuse it."""
@@ -444,10 +511,10 @@ class LabAgent:
             return "openssl not found, HTTPS stays opaque"
         dest = f"/data/misc/user/0/cacerts-added/{h}.0"
         local_sha = hashlib.sha256(pem.read_bytes()).hexdigest()
-        if local_sha in self.dev.sh(f"sha256sum {dest} 2>/dev/null", timeout=10):
+        if local_sha in dev.sh(f"sha256sum {dest} 2>/dev/null", timeout=10):
             return "lab CA trusted"
-        self.dev.run("push", str(pem), "/data/local/tmp/.masdojo_ca.pem", timeout=30, check=True)
-        self.dev.sh(
+        dev.run("push", str(pem), "/data/local/tmp/.masdojo_ca.pem", timeout=30, check=True)
+        dev.sh(
             "mkdir -p /data/misc/user/0/cacerts-added && "
             f"mv /data/local/tmp/.masdojo_ca.pem {dest} && chmod 644 {dest} && "
             f"chown system:system {dest} 2>/dev/null; restorecon {dest} 2>/dev/null; true",
@@ -455,27 +522,27 @@ class LabAgent:
         )
         return "lab CA installed"
 
-    def _ensure_frida(self) -> str:
-        if self.dev.sh("pidof frida-server", timeout=10).strip():
+    def _ensure_frida(self, dev: Device) -> str:
+        if dev.sh("pidof frida-server", timeout=10).strip():
             return "running"
-        if not self.dev.sh("ls /data/local/tmp/frida-server 2>/dev/null", timeout=10).strip():
+        if not dev.sh("ls /data/local/tmp/frida-server 2>/dev/null", timeout=10).strip():
             return "not installed (run `make avd-up`), frida tasks won't work"
-        self.dev.sh("nohup /data/local/tmp/frida-server >/dev/null 2>&1 &", timeout=10)
+        dev.sh("nohup /data/local/tmp/frida-server >/dev/null 2>&1 &", timeout=10)
         time.sleep(1.0)
-        return "started" if self.dev.sh("pidof frida-server", timeout=10).strip() else "failed to start"
+        return "started" if dev.sh("pidof frida-server", timeout=10).strip() else "failed to start"
 
-    def _plant(self, package: str, device: dict) -> str:
+    def _plant(self, package: str, device: dict, dev: Device) -> str:
         done = []
         files = device.get("files") or []
         if files:
-            uid = self.dev.sh(f"stat -c %u /data/data/{package}", timeout=10).strip()
+            uid = dev.sh(f"stat -c %u /data/data/{package}", timeout=10).strip()
             for f in files:
                 path = str(f["path"]).replace("{pkg}", package)
                 with tempfile.NamedTemporaryFile("wb", delete=False) as tmp:
                     data = f["content"]
                     tmp.write(data.encode() if isinstance(data, str) else data)
                 tmp_dev = f"/data/local/tmp/.masdojo_{hashlib.sha1(path.encode()).hexdigest()[:10]}"
-                self.dev.run("push", tmp.name, tmp_dev, timeout=60, check=True)
+                dev.run("push", tmp.name, tmp_dev, timeout=60, check=True)
                 os.unlink(tmp.name)
                 parent = shlex.quote(path.rsplit("/", 1)[0])
                 q = shlex.quote(path)
@@ -486,7 +553,7 @@ class LabAgent:
                     top = _app_subtree(path, package)
                     cmds += [f"chown -R {uid}:{uid} {shlex.quote(top) if top else parent}"]
                 cmds += [f"restorecon -R {parent} 2>/dev/null"]
-                self.dev.sh(" && ".join(cmds[:3]) + "; " + "; ".join(cmds[3:]), timeout=20)
+                dev.sh(" && ".join(cmds[:3]) + "; " + "; ".join(cmds[3:]), timeout=20)
             done.append(f"{len(files)} file(s)")
         logs = device.get("logcat") or []
         if logs:
@@ -494,54 +561,54 @@ class LabAgent:
                 f"log -p {shlex.quote(str(x.get('prio', 'I'))[:1].lower())} -t {shlex.quote(str(x['tag']))} {shlex.quote(str(x['msg']))}"
                 for x in logs
             )
-            self._run_script(script)
+            self._run_script(script, dev)
             done.append(f"{len(logs)} log line(s)")
         if device.get("traffic"):
             done.append(f"{len(device['traffic'])} request(s) the app sends on launch")
         return ", ".join(done)
 
-    def _run_script(self, script: str) -> None:
+    def _run_script(self, script: str, dev: Device | None = None) -> None:
         with tempfile.NamedTemporaryFile("w", delete=False, suffix=".sh") as tmp:
             tmp.write(script + "\n")
-        self.dev.run("push", tmp.name, "/data/local/tmp/.masdojo_run.sh", timeout=60, check=True)
+        dev.run("push", tmp.name, "/data/local/tmp/.masdojo_run.sh", timeout=60, check=True)
         os.unlink(tmp.name)
-        self.dev.sh("sh /data/local/tmp/.masdojo_run.sh; rm -f /data/local/tmp/.masdojo_run.sh", timeout=120)
+        dev.sh("sh /data/local/tmp/.masdojo_run.sh; rm -f /data/local/tmp/.masdojo_run.sh", timeout=120)
 
-    def _launch(self, active: dict) -> None:
+    def _launch(self, active: dict, d: LabDevice) -> None:
         """Start the target and make sure it is on screen. Right after a grading
         run or a reinstall the first start can be swallowed (screen asleep,
         another app finishing), so wait for it, and start it once more if needed."""
         package = active["package"]
-        self.dev.sh("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard", timeout=10)
-        self.dev.sh(f"am force-stop {shlex.quote(package)}", timeout=15)
+        d.dev.sh("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard", timeout=10)
+        d.dev.sh(f"am force-stop {shlex.quote(package)}", timeout=15)
         fg = ""
         # A cold start on a busy emulator can exceed `am start -W`'s own wait, so
         # give the launch room and poll for the foreground rather than assume it.
         for _attempt in range(2):
-            self._start(active)
+            self._start(active, d.dev)
             for _ in range(60):
-                fg = self.dev.foreground()
+                fg = d.dev.foreground()
                 if fg == package:
                     return
                 time.sleep(0.5)
         raise RuntimeError(f"{package} did not come to the foreground (on screen: {fg or 'nothing'})")
 
-    def _start(self, active: dict) -> None:
+    def _start(self, active: dict, dev: Device) -> None:
         package, activity, extras = active["package"], active.get("activity"), active.get("extras") or {}
         if activity:
             args = "".join(f" --es {shlex.quote(str(k))} {shlex.quote(str(v))}" for k, v in extras.items())
-            self.dev.sh(f"am start -W -n {shlex.quote(package + '/' + activity)}{args}", timeout=60)
+            d.dev.sh(f"am start -W -n {shlex.quote(package + '/' + activity)}{args}", timeout=60)
         else:
             # `monkey` silently injects nothing on some images; resolve the
             # launcher activity and start it explicitly instead.
-            out = self.dev.sh(
+            out = d.dev.sh(
                 f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {shlex.quote(package)}",
                 timeout=30,
             )
             comp = out.strip().splitlines()[-1].strip() if out.strip() else ""
             if "/" not in comp:
                 raise RuntimeError(f"{package} has no launcher activity")
-            self.dev.sh(f"am start -W -n {shlex.quote(comp)}", timeout=60)
+            d.dev.sh(f"am start -W -n {shlex.quote(comp)}", timeout=60)
 
     def _register_sinks(self, device: dict) -> None:
         """Responses for the scenario's stand-in hosts (*.example, ...)."""
@@ -552,7 +619,7 @@ class LabAgent:
                 if host:
                     self.r.hset(keys.SINK, f"{method} {host}{path}", json.dumps(t["response"]))
 
-    def _emit_traffic(self, device: dict, delay: float = 0.0) -> None:
+    def _emit_traffic(self, device: dict, d: LabDevice, delay: float = 0.0) -> None:
         """Send the app's scripted traffic FROM the device, through the lab proxy."""
         reqs = device.get("traffic") or []
         if not reqs:
@@ -566,16 +633,16 @@ class LabAgent:
                 raw = proxy_form(t["raw"] if isinstance(t, dict) else str(t), scripted=True)
                 with tempfile.NamedTemporaryFile("w", delete=False, newline="") as tmp:
                     tmp.write(raw)
-                self.dev.run("push", tmp.name, f"/data/local/tmp/.masdojo_req{i}", timeout=30)
+                d.dev.run("push", tmp.name, f"/data/local/tmp/.masdojo_req{i}", timeout=30)
                 os.unlink(tmp.name)
                 # Keep stdin open: toybox nc half-closes on EOF and the proxy
                 # drops a request whose client went away before the response.
                 req = f"/data/local/tmp/.masdojo_req{i}"
-                lines.append(f"((cat {req}; sleep 3) | nc -w 3 10.0.2.2 {PROXY_PORT} >/dev/null 2>&1; rm -f {req}) &")
+                lines.append(f"((cat {req}; sleep 3) | nc -w 3 10.0.2.2 {d.port} >/dev/null 2>&1; rm -f {req}) &")
                 lines.append("sleep 0.4")
             lines.append("wait")
             try:
-                self._run_script("\n".join(lines))
+                self._run_script("\n".join(lines), dev)
             except Exception as exc:  # noqa: BLE001
                 logger.warning("traffic emission failed: {}", exc)
 
@@ -592,43 +659,53 @@ class LabAgent:
         spec = generate_challenge(pkg_dir, derive_seed(int(active["user_id"]), active["task_id"])) or {}
         return spec.get("device") or {}
 
+    def _dev_for_active(self) -> LabDevice:
+        return self.device_for(self._active().get("serial"))
+
     def op_relaunch(self) -> dict:
         active = self._active()
-        self._launch(active)
-        self._emit_traffic(self._spec_device(active), delay=2.0)
+        d = self._dev_for_active()
+        self._launch(active, d)
+        self._emit_traffic(self._spec_device(active), d, delay=2.0)
         return {"package": active["package"]}
 
     def op_reset(self) -> dict:
         """Wipe the app's data, re-plant this learner's data, relaunch."""
         active = self._active()
         device = self._spec_device(active)
-        self.dev.sh(f"pm clear {shlex.quote(active['package'])}", timeout=30)
-        self._plant(active["package"], device)
-        self._launch(active)
-        self._emit_traffic(device, delay=2.0)
+        d = self._dev_for_active()
+        d.dev.sh(f"pm clear {shlex.quote(active['package'])}", timeout=30)
+        self._plant(active["package"], device, d.dev)
+        self._launch(active, d)
+        self._emit_traffic(device, d, delay=2.0)
         return {"package": active["package"]}
 
     def op_release(self) -> dict:
+        try:
+            self.r.hdel(keys.SESSION_DEV, str(self._active().get("session_id")))
+        except Exception:  # noqa: BLE001 - session already gone
+            pass
         self.r.delete(keys.ACTIVE)
         if not self.r.exists(keys.DEVICE_BUSY):
-            self.dev.sh("settings put global http_proxy :0", timeout=10)
+            self.devices[self.serial].dev.sh("settings put global http_proxy :0", timeout=10)
         return {}
 
-    def op_probe(self) -> dict:
+    def op_probe(self, serial: str | None = None) -> dict:
+        dev = self.device_for(serial).dev
         return {
-            "foreground": self.dev.foreground(),
-            "frida": bool(self.dev.sh("pidof frida-server", timeout=10).strip()),
-            "proxy": self.dev.sh("settings get global http_proxy", timeout=10).strip(),
+            "foreground": dev.foreground(),
+            "frida": bool(dev.sh("pidof frida-server", timeout=10).strip()),
+            "proxy": dev.sh("settings get global http_proxy", timeout=10).strip(),
         }
 
-    def op_repeat(self, raw: str, scheme: str, host: str, port: int) -> dict:
+    def op_repeat(self, raw: str, scheme: str, host: str, port: int, proxy_port: int | None = None) -> dict:
         if scheme not in ("http", "https"):
             raise ValueError("scheme must be http or https")
         if scheme == "https":
             raise ValueError("the lab proxy does not decrypt TLS; repeat over http")
         if not re.match(r"^[A-Za-z0-9.-]{1,253}$", host):
             raise ValueError("bad host")
-        resp, ms = send_raw_via_proxy(raw, scheme, host, int(port), PROXY_PORT, "repeater")
+        resp, ms = send_raw_via_proxy(raw, scheme, host, int(port), int(proxy_port or self.devices[self.serial].port), "repeater")
         return {"response": resp, "ms": ms}
 
 

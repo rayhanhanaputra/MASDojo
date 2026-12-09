@@ -14,10 +14,40 @@ from typing import Any
 from app.services.queue import get_redis
 
 AGENT = "masdojo:lab:agent"
-VIEWERS = "masdojo:lab:viewers"
-SCREEN_CH = "masdojo:lab:screen"
-SCREEN_LAST = "masdojo:lab:screen:last"
-INPUT_Q = "masdojo:lab:input"
+VIEWERS = "masdojo:lab:aggregate"  # set of console slots being watched
+SESSION_DEV = "masdojo:lab:session_device"  # hash session -> serial
+
+
+def slot(serial: str | None) -> str:
+    return (serial or "").rsplit("-", 1)[-1] or "0"
+
+
+def screen_ch(serial: str | None) -> str:
+    return f"masdojo:lab:screen:{slot(serial)}"
+
+
+def screen_last(serial: str | None) -> str:
+    return f"masdojo:lab:screen:last:{slot(serial)}"
+
+
+def input_q(serial: str | None) -> str:
+    return f"masdojo:lab:input:{slot(serial)}"
+
+
+def flows_key(serial: str | None) -> str:
+    return f"masdojo:lab:flows:{slot(serial)}"
+
+
+def flow_ids_key(serial: str | None) -> str:
+    return f"masdojo:lab:flow_ids:{slot(serial)}"
+
+
+def intercept_key(serial: str | None) -> str:
+    return f"masdojo:lab:intercept:{slot(serial)}"
+
+
+def pending_key(serial: str | None) -> str:
+    return f"masdojo:lab:pending:{slot(serial)}"
 CMD_Q = "masdojo:lab:cmd"
 REPLY = "masdojo:lab:reply:{id}"
 PREP = "masdojo:lab:prep:{session}"
@@ -90,56 +120,61 @@ SUMMARY_FIELDS = ("id", "ts", "source", "method", "scheme", "host", "port", "pat
                   "state", "size", "duration_ms", "edited", "held")
 
 
-def flows(after: int = 0, limit: int = 300) -> list[dict]:
+def flows(serial: str | None, after: int = 0, limit: int = 300) -> list[dict]:
     r = get_redis()
-    ids = [i for i in r.lrange(FLOW_IDS, -limit, -1) if int(i) > after]
+    ids = [i for i in r.lrange(flow_ids_key(serial), -limit, -1) if int(i) > after]
     if not ids:
         return []
     out = []
-    for raw in r.hmget(FLOWS, ids):
+    for raw in r.hmget(flows_key(serial), ids):
         if raw:
             d = json.loads(raw)
             out.append({k: d.get(k) for k in SUMMARY_FIELDS})
     return out
 
 
-def flow(fid: int) -> dict | None:
-    raw = get_redis().hget(FLOWS, str(fid))
+def flow(fid: int, serial: str | None) -> dict | None:
+    raw = get_redis().hget(flows_key(serial), str(fid))
     return json.loads(raw) if raw else None
 
 
-def all_flows() -> list[dict]:
+def all_flows(serial: str | None) -> list[dict]:
     r = get_redis()
-    ids = r.lrange(FLOW_IDS, 0, -1)
-    return [json.loads(x) for x in r.hmget(FLOWS, ids) if x] if ids else []
+    ids = r.lrange(flow_ids_key(serial), 0, -1)
+    return [json.loads(x) for x in r.hmget(flows_key(serial), ids) if x] if ids else []
 
 
-def clear_flows() -> None:
-    """Empty the history and restart numbering at #1."""
-    get_redis().delete(FLOWS, FLOW_IDS, FLOW_SEQ)
+def clear_flows(serial: str | None = None) -> None:
+    """Empty one device's history (all devices when no serial is given)."""
+    r = get_redis()
+    if serial:
+        r.delete(flows_key(serial), flow_ids_key(serial))
+        return
+    for key in r.scan_iter("masdojo:lab:flows*") :
+        r.delete(key)
 
 
-def intercept_on() -> bool:
-    return get_redis().get(INTERCEPT) == "1"
+def intercept_on(serial: str | None) -> bool:
+    return get_redis().get(intercept_key(serial)) == "1"
 
 
-def set_intercept(on: bool) -> None:
+def set_intercept(on: bool, serial: str | None) -> None:
     r = get_redis()
     if on:
-        r.set(INTERCEPT, "1")
+        r.set(intercept_key(serial), "1")
     else:
-        r.delete(INTERCEPT)
+        r.delete(intercept_key(serial))
 
 
-def pending() -> list[dict]:
+def pending(serial: str | None) -> list[dict]:
     r = get_redis()
-    ids = sorted(r.smembers(PENDING), key=int)
-    return [json.loads(x) for x in r.hmget(FLOWS, ids) if x] if ids else []
+    ids = sorted(r.smembers(pending_key(serial)), key=int)
+    return [json.loads(x) for x in r.hmget(flows_key(serial), ids) if x] if ids else []
 
 
 def decide(fid: int, action: str, raw: str | None) -> bool:
     r = get_redis()
-    if not r.sismember(PENDING, str(fid)):
+    if True:
         return False
     key = DECISION.format(id=fid)
     r.rpush(key, json.dumps({"action": action, "raw": raw}))

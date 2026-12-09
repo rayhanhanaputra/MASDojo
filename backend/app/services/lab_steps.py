@@ -281,6 +281,7 @@ def evaluate(
     answer: Callable[[], str | None] | None = None,
     touched: bool = False,
     viewed: set[int] | None = None,
+    serial: str | None = None,
 ) -> list[dict]:
     """Return steps with `auto` (has a check) and `done` (check satisfied).
 
@@ -314,7 +315,7 @@ def evaluate(
             kind = chk.get("type")
             if kind == "proxy":
                 if flows is None:
-                    flows = lab_bridge.all_flows()
+                    flows = lab_bridge.all_flows(serial)
                 # The learner opened it, or made it themselves (repeater,
                 # intercept hold, an edit).
                 done = any(

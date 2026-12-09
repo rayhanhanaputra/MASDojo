@@ -67,18 +67,33 @@ def _text(raw: bytes | None) -> tuple[str, bool]:
         return f"<{len(raw)} bytes of binary data>", len(raw) > BODY_CAP
 
 
+# Which device's history this proxy serves (the port is the device's slot), so
+# three phones keep three separate histories.
+SLOT = os.environ.get("LAB_SLOT", "")
+
+
 def _record(fid: int, doc: dict) -> None:
-    _r.hset(keys.FLOWS, str(fid), json.dumps(doc))
+    # Guarded: a proxy whose Redis hiccuped must not lose the whole flow.
+    try:
+        key = keys.flows_key(SLOT)
+        with open("/tmp/flowsdebug.log", "a") as fh:
+            fh.write(f"record fid={fid} key={key}\n")
+        _r.hset(key, str(fid), json.dumps(doc))
+    except Exception as exc:  # noqa: BLE001
+        ctx.log.warning(f"flow record failed ({SLOT or 'no-slot'}): {exc}")
 
 
 def _new_id() -> int:
     fid = int(_r.incr(keys.FLOW_SEQ))
-    _r.rpush(keys.FLOW_IDS, fid)
-    # Keep the history bounded.
-    while _r.llen(keys.FLOW_IDS) > keys.MAX_FLOWS:
-        old = _r.lpop(keys.FLOW_IDS)
-        if old:
-            _r.hdel(keys.FLOWS, old)
+    try:
+        _r.rpush(keys.flow_ids_key(SLOT), fid)
+        # Keep the history bounded.
+        while _r.llen(keys.flow_ids_key(SLOT)) > keys.MAX_FLOWS:
+            old = _r.lpop(keys.flow_ids_key(SLOT))
+            if old:
+                _r.hdel(keys.flows_key(SLOT), old)
+    except Exception as exc:  # noqa: BLE001
+        ctx.log.warning(f"flow list failed ({SLOT or 'no-slot'}): {exc}")
     return fid
 
 
@@ -180,6 +195,8 @@ class LabProxy:
             self._tls[flow.client_conn.id]["seen"] = True
         if NOISE.search(flow.request.pretty_host) and "X-MASDojo-Source" not in flow.request.headers:
             return
+        with open("/tmp/flowsdebug.log", "a") as fh:
+            fh.write(f"request {flow.request.method} {flow.request.pretty_host} slot={SLOT!r}\n")
         fid = flow.metadata.get("lab_id")
         if fid is None:
             fid = _new_id()
@@ -195,12 +212,12 @@ class LabProxy:
         doc = _req_doc(flow, fid, source)
         flow.metadata["lab_t0"] = time.time()
 
-        if source == "device" and _r.get(keys.INTERCEPT) == "1":
+        if source == "device" and _r.get(keys.intercept_key(SLOT)) == "1":
             doc["state"] = "intercepted"
             _record(fid, doc)
-            _r.sadd(keys.PENDING, fid)
+            _r.sadd(keys.pending_key(SLOT), fid)
             decision = await self._await_decision(fid)
-            _r.srem(keys.PENDING, fid)
+            _r.srem(keys.pending_key(SLOT), fid)
             if decision.get("action") == "drop":
                 doc["state"] = "dropped"
                 _record(fid, doc)
@@ -229,7 +246,7 @@ class LabProxy:
                     return json.loads(raw)
                 except ValueError:
                     return {"action": "forward"}
-            if _r.get(keys.INTERCEPT) != "1":
+            if _r.get(keys.intercept_key(SLOT)) != "1":
                 return {"action": "forward"}  # intercept switched off: release
             await asyncio.sleep(0.15)
         return {"action": "forward"}

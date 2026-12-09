@@ -91,7 +91,9 @@ def start_session(
     sess = lab_session.create(db, user, body.task_id)
     if body.prepare:
         _prepare(sess, db)
-    return _view(sess, db)
+    view = _view(sess, db).model_dump(mode="json")
+    view["device_shared"] = bool(sess.device_serial) and not sess.device_leased
+    return view
 
 
 def workspace_container(sess, db: Session) -> str | None:
@@ -105,11 +107,14 @@ def _prepare(sess, db: Session) -> None:
 
     Every launch starts with a clean proxy: no history from earlier labs, no
     intercept left switched on."""
-    lab_bridge.clear_flows()
-    lab_bridge.set_intercept(False)
+    lab_bridge.clear_flows(sess.device_serial)
+    lab_bridge.set_intercept(False, sess.device_serial)
     if lab_bridge.agent_status() is not None:
         lab_bridge.mark_preparing(sess.id, sess.task_id)
-        lab_bridge.send("prepare", session_id=sess.id, user_id=sess.user_id, task_id=sess.task_id)
+        lab_bridge.send(
+            "prepare", session_id=sess.id, user_id=sess.user_id, task_id=sess.task_id,
+            serial=sess.device_serial,
+        )
     container = workspace_container(sess, db)
     if container:
         try:
@@ -183,11 +188,12 @@ def device_action(
 _PROBE_CACHE: dict[str, object] = {"ts": 0.0, "val": None}
 
 
-def _probe() -> dict | None:
-    if time.time() - float(_PROBE_CACHE["ts"]) < 3:
+def _probe(serial: str | None = None) -> dict | None:
+    if time.time() - float(_PROBE_CACHE["ts"]) < 3 and _PROBE_CACHE.get("serial") == serial:
         return _PROBE_CACHE["val"]  # type: ignore[return-value]
     try:
-        val = lab_bridge.call("probe", timeout=5)
+        val = lab_bridge.call("probe", timeout=5, serial=serial)
+        _PROBE_CACHE["serial"] = serial
     except Exception:  # noqa: BLE001
         val = None
     _PROBE_CACHE.update(ts=time.time(), val=val)
@@ -220,7 +226,7 @@ def mission_steps(
         isinstance(x.get("check"), dict) and x["check"].get("type") in ("foreground", "frida")
         for x in doc["steps"]
     )
-    probe = _probe() if (needs_probe and s is not None) else None
+    probe = _probe(s.device_serial) if (needs_probe and s is not None) else None
     passed = db.query(Submission.id).filter(
         Submission.user_id == user.id,
         Submission.task_id == task_id,
@@ -244,6 +250,7 @@ def mission_steps(
         viewed=lab_bridge.viewed(s.id) if live else set(),
         terminal=(lambda: lab_bridge.terminal_text(s.id)) if live else None,
         answer=lambda: _learner_answer(user.id, task_id),
+        serial=s.device_serial if live else None,
     )
     if live:
         # Progress only moves forward within a lab session.
@@ -387,9 +394,10 @@ def proxy_flows(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> dict:
-    _require_session(db, user)
-    return {"flows": lab_bridge.flows(after), "intercept": lab_bridge.intercept_on(),
-            "pending": len(lab_bridge.pending())}
+    s = _require_session(db, user)
+    return {"flows": lab_bridge.flows(s.device_serial, after),
+            "intercept": lab_bridge.intercept_on(s.device_serial),
+            "pending": len(lab_bridge.pending(s.device_serial))}
 
 
 @router.get("/proxy/flows/{flow_id}")
@@ -399,7 +407,7 @@ def proxy_flow(
     user: User = Depends(get_current_user),
 ) -> dict:
     sess = _require_session(db, user)
-    f = lab_bridge.flow(flow_id)
+    f = lab_bridge.flow(flow_id, sess.device_serial)
     if f is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "flow not found")
     lab_bridge.mark_viewed(sess.id, flow_id)
@@ -408,14 +416,15 @@ def proxy_flow(
 
 @router.delete("/proxy/flows", status_code=status.HTTP_204_NO_CONTENT)
 def proxy_clear(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> None:
-    _require_session(db, user)
-    lab_bridge.clear_flows()
+    s = _require_session(db, user)
+    lab_bridge.clear_flows(s.device_serial)
 
 
 @router.get("/proxy/intercept")
 def proxy_intercept(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> dict:
-    _require_session(db, user)
-    return {"on": lab_bridge.intercept_on(), "pending": lab_bridge.pending()}
+    s = _require_session(db, user)
+    return {"on": lab_bridge.intercept_on(s.device_serial),
+            "pending": lab_bridge.pending(s.device_serial)}
 
 
 @router.put("/proxy/intercept")
@@ -424,8 +433,8 @@ def proxy_set_intercept(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> dict:
-    _require_session(db, user)
-    lab_bridge.set_intercept(body.on)
+    s = _require_session(db, user)
+    lab_bridge.set_intercept(body.on, s.device_serial)
     return {"on": body.on}
 
 
@@ -499,7 +508,8 @@ def _resolve_ws_user(token: str | None, db: Session) -> User | None:
     """Authenticate a WebSocket caller. Browsers can't set Authorization on a
     WebSocket, so the access token is passed as a query param (solo mode needs
     none). Returns None if the caller can't be resolved."""
-    if instance_config.effective_solo_mode(db):
+    # A real token wins even in solo, so rehearsal accounts see their own session.
+    if instance_config.effective_solo_mode(db) and not token:
         return get_or_create_solo_user(db)
     if not token:
         return None
@@ -764,8 +774,9 @@ async def screen(
 ) -> None:
     """Relay the device screen (JPEG frames, binary) and the learner's input.
 
-    Frames are published by the lab agent; this endpoint keeps the agent's
-    VIEWERS flag alive while the socket is open so frames only flow when watched.
+    Frames are published per device by the lab agent; this endpoint keeps that
+    device in the WATCHED set while the socket is open, so only phones someone
+    is looking at are streamed, and each viewer sees only their own.
     Client -> server messages are JSON input events:
       {"t":"down"|"move"|"up","x":0..1,"y":0..1} {"t":"key","key":"back"} {"t":"text","text":"..."}
     """
@@ -783,15 +794,17 @@ async def screen(
 
     r = aioredis.from_url(settings.redis_url)
     pubsub = r.pubsub()
-    await pubsub.subscribe(lab_bridge.SCREEN_CH)
-    latest: dict[str, bytes | None] = {"frame": await r.get(lab_bridge.SCREEN_LAST)}
+    slot = lab_bridge.slot(sess.device_serial)
+    await pubsub.subscribe(lab_bridge.screen_ch(sess.device_serial))
+    latest: dict[str, bytes | None] = {"frame": await r.get(lab_bridge.screen_last(sess.device_serial))}
     have = asyncio.Event()
     if latest["frame"]:
         have.set()
 
     async def keep_watching() -> None:
         while True:
-            await r.set(lab_bridge.VIEWERS, "1", ex=6)
+            await r.sadd(lab_bridge.VIEWERS, slot)
+            await r.expire(lab_bridge.VIEWERS, 6)
             agent = lab_bridge.agent_status()
             await ws.send_text(json.dumps({"type": "agent", "agent": agent}))
             await asyncio.sleep(2)
@@ -831,11 +844,11 @@ async def screen(
                 clean["key"] = str(ev.get("key", ""))[:20]
             else:
                 clean["text"] = str(ev.get("text", ""))[:500]
-            sync_r.rpush(lab_bridge.INPUT_Q, json.dumps(clean))
+            sync_r.rpush(lab_bridge.input_q(sess.device_serial), json.dumps(clean))
             if not touched_marked:
                 lab_bridge.mark_touched(sess.id)
                 touched_marked = True
-            sync_r.ltrim(lab_bridge.INPUT_Q, -200, -1)
+            sync_r.ltrim(lab_bridge.input_q(sess.device_serial), -200, -1)
 
     tasks = [asyncio.create_task(c()) for c in (keep_watching, read_frames, send_frames, read_input)]
     try:

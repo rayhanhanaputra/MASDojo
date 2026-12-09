@@ -29,7 +29,10 @@ def _teardown(session_id: int) -> None:
     device_pool.release(session_id)
 
 
-HEARTBEAT_KEY = "masdojo:runner:heartbeat"
+# The lab AGENT heartbeat advertises the emulators it serves (the grader's own
+# heartbeat is about grading, not about where a learner may work).
+HEARTBEAT_KEY = "masdojo:lab:agent"
+SESSION_DEV = "masdojo:lab:session_device"  # mirror of runner/lab/keys.py
 HEARTBEAT_STALE_SEC = 25
 # A valid adb serial: alphanumerics and a few separators only. Rejecting anything
 # else stops a poisoned heartbeat from smuggling shell/URL metacharacters into
@@ -45,30 +48,55 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def _available_device() -> str | None:
-    """The device serial a live (non-dry-run) runner is advertising, if any.
-
-    This is the binding point: a new session attaches to whatever device the
-    runner heartbeat reports. With a single emulator this is just that device;
-    a future multi-device pool would allocate from the advertised set here.
-    """
+def _advertised_devices() -> list[str]:
+    """Every emulator serial a live (non-dry-run) agent reports, valid only."""
     try:
         raw = get_redis().get(HEARTBEAT_KEY)
         hb = json.loads(raw) if raw else None
     except Exception:  # noqa: BLE001
+        return []
+    if not hb or time.time() - float(hb.get("ts", 0)) >= HEARTBEAT_STALE_SEC:
+        return []
+    listed = [d.get("serial") for d in hb.get("devices") or [] if d.get("device_online", True)]
+    listed += [hb.get("serial"), hb.get("device")]  # older, single-device heartbeat
+    good: list[str] = []
+    for serial in listed:
+        if serial and _SERIAL_RE.match(serial) and serial not in good:
+            good.append(serial)
+    return good
+
+
+def _taken_devices(db: Session, keep_user: int) -> set[str]:
+    """Devices already bound to somebody else's live session.
+
+    The DB is the authority (it holds the assignment even before the agent has
+    prepared anything); the Redis hash is only a hint for anything mid-flight."""
+    taken = {
+        s for s in db.scalars(
+            select(LabSession.device_serial).where(
+                LabSession.status == "active", LabSession.user_id != keep_user
+            )
+        ) if s
+    }
+    try:
+        taken |= set(get_redis().hvals(SESSION_DEV))
+    except Exception:  # noqa: BLE001
+        pass
+    return taken
+
+
+def _available_device(taken: set[str] | None = None) -> str | None:
+    """A free device to bind a new session to, or None when every one is taken.
+
+    Free means: advertised by the agent, online, and not pinned to another live
+    session. Returning None is better than doubling up - a session on somebody
+    else's phone shows the wrong screen and overwrites their files."""
+    offered = _advertised_devices()
+    if not offered:
         return None
-    if not hb:
-        return None
-    if time.time() - float(hb.get("ts", 0)) >= HEARTBEAT_STALE_SEC:
-        return None
-    if hb.get("mode") == "dry-run":
-        return None
-    device = hb.get("device")
-    if device and _SERIAL_RE.match(device):
-        return device
-    if device:
-        logger.warning("ignoring malformed device serial from heartbeat: {!r}", device)
-    return None
+    taken = taken or set()
+    free = [s for s in offered if s not in taken]
+    return free[0] if free else None
 
 
 # How long a claimed emulator stays reserved for one session. A running session
@@ -162,10 +190,14 @@ def create(db: Session, user: User, task_id: str) -> LabSession:
         for a in actives:
             _teardown(a.id)
 
-    device = _available_device()
-    # The phone is a shared resource. Record whether this session actually owns
-    # it, so the app and the operator know when a device is busy elsewhere.
+    # A free phone, or - when every one is busy - an existing one, shared and
+    # flagged as such. The lease guards the race between two simultaneous starts.
+    taken = _taken_devices(db, user.id)
+    device = _available_device(taken)
     leased = bool(device) and _lease(device)
+    if device is None and taken:
+        # Every phone is busy: share one, flagged, instead of refusing to work.
+        device, leased = sorted(taken)[0], False
     s = LabSession(
         user_id=user.id,
         task_id=task_id,

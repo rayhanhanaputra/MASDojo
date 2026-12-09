@@ -53,6 +53,13 @@ class RunnerConfig:
     mitm_port: int = _int("MITM_PORT", 8081)
     emulator_serial: str = os.environ.get("EMULATOR_SERIAL", "emulator-5554")
 
+    @property
+    def emulator_serials(self) -> list[str]:
+        """Every emulator this agent serves (EMULATOR_SERIALS=a,b), else the one."""
+        raw = os.environ.get("EMULATOR_SERIALS", "")
+        listed = [x.strip() for x in raw.split(",") if x.strip()]
+        return listed or ([self.emulator_serial] if self.emulator_serial else [])
+
     # When true, the runner does not drive a real emulator. Used for unit tests
     # and for environments without KVM; graders that don't need a live device
     # (flag/static_assert) still grade correctly.

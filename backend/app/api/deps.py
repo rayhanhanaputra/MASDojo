@@ -59,8 +59,10 @@ def get_current_user(
     token: str | None = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ) -> User:
-    # Solo mode: a single local participant, no login required.
-    if instance_config.effective_solo_mode(db):
+    # Solo mode: a single local participant, no login required. A real token
+    # still wins, so registering accounts in solo (e.g. to rehearse a hosted
+    # room) logs in as that account instead of silently becoming the solo user.
+    if instance_config.effective_solo_mode(db) and not token:
         return get_or_create_solo_user(db)
 
     if not token:

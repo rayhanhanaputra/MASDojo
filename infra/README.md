@@ -22,6 +22,20 @@ Infrastructure and host-side scripts for self-hosting MASDojo.
 - `build-apps.sh` (`make apps`) — build the intentionally-vulnerable target APKs.
 - `ci/live_grade.sh` — the KVM live-grade CI step.
 
+## Several emulators (one per learner)
+
+With more than one AVD running, give the agent the full list and it serves each
+one with its own screen, input and proxy:
+
+```bash
+EMULATOR_SERIALS=emulator-5554,emulator-5556 make lab-host
+```
+
+Every launch claims a free phone; a session stays pinned to it, so two learners
+never share a screen. When every phone is taken, an extra session shares one and
+the UI says so. Both AVDs must run with `-read-only` (the emulator's
+multi-instance rule): `masdojo_avd` is booted that way by `make dev`.
+
 ## Runner host requirements
 
 - Linux host with `/dev/kvm` (the compose `runner` service maps it in), or run
