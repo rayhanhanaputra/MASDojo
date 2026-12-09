@@ -63,7 +63,7 @@ class InstanceConfig(Base, TimestampMixin):
     # ── Runtime tuning (admin-configurable, no redeploy) ────────────────────
     # Lab session lifetime and per-session container resource caps.
     lab_session_ttl_min: Mapped[int] = mapped_column(Integer, nullable=False, default=60)
-    lab_mem_limit: Mapped[str] = mapped_column(String(16), nullable=False, default="512m")
+    lab_mem_limit: Mapped[str] = mapped_column(String(16), nullable=False, default="1g")
     lab_cpu_limit: Mapped[str] = mapped_column(String(8), nullable=False, default="1.5")
     lab_pids_limit: Mapped[int] = mapped_column(Integer, nullable=False, default=256)
     # In-browser visual device-screen URL (scrcpy / WebRTC); %(serial)s is

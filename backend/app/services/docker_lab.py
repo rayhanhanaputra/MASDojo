@@ -76,7 +76,7 @@ def ensure_session_container(
     network: str = "none",
     adb_socket: str | None = None,
     extra_hosts: bool = False,
-    mem: str = "512m",
+    mem: str = "1g",
     cpus: str = "1.5",
     pids: int = 256,
 ) -> str | None:

@@ -59,7 +59,7 @@ _COLUMN_PATCHES = (
     "ALTER TABLE instance_config ADD COLUMN IF NOT EXISTS lab_session_ttl_min "
     "INTEGER NOT NULL DEFAULT 60",
     "ALTER TABLE instance_config ADD COLUMN IF NOT EXISTS lab_mem_limit "
-    "VARCHAR(16) NOT NULL DEFAULT '512m'",
+    "VARCHAR(16) NOT NULL DEFAULT '1g'",
     "ALTER TABLE instance_config ADD COLUMN IF NOT EXISTS lab_cpu_limit "
     "VARCHAR(8) NOT NULL DEFAULT '1.5'",
     "ALTER TABLE instance_config ADD COLUMN IF NOT EXISTS lab_pids_limit "

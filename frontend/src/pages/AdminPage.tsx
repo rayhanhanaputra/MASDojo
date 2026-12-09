@@ -307,7 +307,7 @@ function Instance() {
   const [emuTimeout, setEmuTimeout] = useState(180);
   // limits
   const [ttlMin, setTtlMin] = useState(60);
-  const [memLimit, setMemLimit] = useState("512m");
+  const [memLimit, setMemLimit] = useState("1g");
   const [cpuLimit, setCpuLimit] = useState("1.5");
   const [pidsLimit, setPidsLimit] = useState(256);
   const [streamUrl, setStreamUrl] = useState("");
@@ -473,7 +473,7 @@ function Instance() {
               () =>
                 api.adminUpdateSettings({
                   lab_session_ttl_min: ttlMin,
-                  lab_mem_limit: memLimit.trim() || "512m",
+                  lab_mem_limit: memLimit.trim() || "1g",
                   lab_cpu_limit: cpuLimit.trim() || "1.5",
                   lab_pids_limit: pidsLimit,
                   lab_stream_url: streamUrl.trim(),
@@ -496,7 +496,7 @@ function Instance() {
                 <input id="tune-mentor" className="input font-mono" type="number" min={1} max={100000} value={mentorRate} onChange={(e) => setMentorRate(Number(e.target.value))} />
               </Field>
               <Field label="Memory per lab" id="tune-mem">
-                <input id="tune-mem" className="input font-mono" placeholder="512m" value={memLimit} onChange={(e) => setMemLimit(e.target.value)} />
+                <input id="tune-mem" className="input font-mono" placeholder="1g" value={memLimit} onChange={(e) => setMemLimit(e.target.value)} />
               </Field>
               <Field label="CPUs per lab" id="tune-cpu">
                 <input id="tune-cpu" className="input font-mono" placeholder="1.5" value={cpuLimit} onChange={(e) => setCpuLimit(e.target.value)} />

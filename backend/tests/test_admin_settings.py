@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 # model, so a regression in either place is caught).
 _TUNING_DEFAULTS = {
     "lab_session_ttl_min": 60,
-    "lab_mem_limit": "512m",
+    "lab_mem_limit": "1g",
     "lab_cpu_limit": "1.5",
     "lab_pids_limit": 256,
     "lab_stream_url": "",
