@@ -66,6 +66,19 @@ def _advertised_devices() -> list[str]:
     return good
 
 
+def _load(db: Session, keep_user: int) -> dict[str, int]:
+    """Live sessions per device, so shares spread instead of piling on one."""
+    counts: dict[str, int] = {}
+    for serial in db.scalars(
+        select(LabSession.device_serial).where(
+            LabSession.status == "active", LabSession.user_id != keep_user
+        )
+    ):
+        if serial:
+            counts[serial] = counts.get(serial, 0) + 1
+    return counts
+
+
 def _taken_devices(db: Session, keep_user: int) -> set[str]:
     """Devices already bound to somebody else's live session.
 
@@ -196,8 +209,11 @@ def create(db: Session, user: User, task_id: str) -> LabSession:
     device = _available_device(taken)
     leased = bool(device) and _lease(device)
     if device is None and taken:
-        # Every phone is busy: share one, flagged, instead of refusing to work.
-        device, leased = sorted(taken)[0], False
+        # Every phone is busy: share the least-loaded one, flagged, instead of
+        # refusing to work. Spreading beats piling every extra session on the
+        # same phone (which also makes the operator view useless).
+        counts = _load(db, user.id)
+        device, leased = min(sorted(taken), key=lambda d: counts.get(d, 0)), False
     s = LabSession(
         user_id=user.id,
         task_id=task_id,
