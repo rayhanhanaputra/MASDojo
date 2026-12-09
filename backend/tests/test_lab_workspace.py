@@ -270,6 +270,8 @@ def test_hosted_terminal_reuses_the_agent_device_without_a_pool(client, auth_hea
     sess = SimpleNamespace(id=1, user_id=1, task_id="01-lab-setup-check", device_serial="emulator-5554")
     argv, notice = lab._resolve_command(sess, False, None)
     assert argv[:3] == ["docker", "exec", "-it"]
+    # Hosted shell format matches solo: the task workspace as HOME.
+    assert "/work/1/01-lab-setup-check" in argv[-1] and "--rcfile /etc/masdojo/bashrc" in argv[-1]
     assert "ANDROID_SERIAL=emulator-5554" in argv
     assert seen["network"] == "bridge" and seen["extra_hosts"] is True
     assert seen["adb_socket"].endswith(":5037")

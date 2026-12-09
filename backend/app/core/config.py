@@ -67,7 +67,8 @@ class Settings(BaseSettings):
     # the backend container; on a KVM host set this to attach to the session
     # device, e.g. "adb -s emulator-5554 shell". %(serial)s is substituted with
     # the session's device serial when present.
-    lab_shell_command: str = "/usr/bin/bash -i"
+    # Interactive and themed: same prompt in solo and hosted.
+    lab_shell_command: str = "/usr/bin/bash --rcfile /etc/masdojo/bashrc -i"
     # Name of the isolated lab container to exec the terminal into (via the
     # docker socket). When empty or the container isn't running, the terminal
     # falls back to the placeholder shell in SOLO mode only - never in hosted,

@@ -9,7 +9,7 @@ type Status = { available: boolean; size: number };
 // emulator and practise the whole syllabus against a single target. When the
 // APK hasn't been built yet the card stays visible and explains how to build
 // it, so a learner is never left staring at a missing download.
-export function TargetAppCard() {
+export function TargetAppCard({ compact = false }: { compact?: boolean } = {}) {
   const [status, setStatus] = useState<Status | null>(null);
   const [loaded, setLoaded] = useState(false);
 
@@ -30,6 +30,20 @@ export function TargetAppCard() {
 
   const available = status?.available ?? false;
   const mb = status ? (status.size / (1024 * 1024)).toFixed(1) : "0.0";
+
+  if (compact) {
+    if (!available) return null;
+    return (
+      <a
+        className="btn-ghost btn-sm"
+        href={`${API_BASE}/download/target-apk`}
+        download="MASDojo.apk"
+        title="Download the vulnerable practice app (MASDojo.apk)"
+      >
+        <span aria-hidden>⇩</span> APK · {mb} MB
+      </a>
+    );
+  }
 
   return (
     <div

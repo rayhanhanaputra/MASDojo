@@ -40,6 +40,9 @@ class LabSession(Base, TimestampMixin):
     # "active" | "ended" | "expired"
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="active")
     # Device serial on the runner host (e.g. "emulator-5554"); null = placeholder.
+    # True when this session holds the device's lease (another session on the
+    # same phone means it does not).
+    device_leased: Mapped[bool] = mapped_column(default=False)
     device_serial: Mapped[str | None] = mapped_column(String(64))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

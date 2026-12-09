@@ -8,6 +8,7 @@ import { TerminalPane, type TerminalHandle } from "../components/lab/TerminalPan
 import { ProxyPanel } from "../components/lab/ProxyPanel";
 import { FilesPane } from "../components/lab/FilesPane";
 import { MissionPanel } from "../components/lab/MissionPanel";
+import { TargetAppCard } from "../components/TargetAppCard";
 import { SubmitForm } from "../components/SubmitForm";
 import { GraderPane } from "../components/lab/GraderPane";
 
@@ -242,6 +243,7 @@ export function LabWorkspacePage() {
             {health.text}
           </span>
           <Countdown expires={status?.session.expires_at} onExpired={() => setEnded(true)} />
+          <TargetAppCard compact />
           <button className="btn-ghost btn-sm" onClick={endLab}>
             End lab
           </button>

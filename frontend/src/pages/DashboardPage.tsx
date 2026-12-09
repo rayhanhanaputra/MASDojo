@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api/endpoints";
 import type { ModuleInfo, SkillMap, SkillNode, SuccessType } from "../api/types";
 import { domainName, ErrorText, Skeleton } from "../components/ui";
+import { TargetAppCard } from "../components/TargetAppCard";
 
 const KIND: Record<SuccessType, string> = {
   flag: "Flag",
@@ -73,6 +74,11 @@ export function DashboardPage() {
             </dd>
           </dl>
         </div>
+      </section>
+
+      {/* the vulnerable target itself, for working outside the lab */}
+      <section aria-label="Practice target">
+        <TargetAppCard />
       </section>
 
       {/* the engagement, chapter by chapter */}

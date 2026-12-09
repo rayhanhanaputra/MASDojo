@@ -71,6 +71,41 @@ def _available_device() -> str | None:
     return None
 
 
+# How long a claimed emulator stays reserved for one session. A running session
+# renews it; when it lapses the phone frees up for somebody else.
+_DEVICE_LEASE_SEC = 90
+_DEVICE_LEASE_PREFIX = "masdojo:lab:devlease:"
+
+
+def _lease(serial: str) -> bool:
+    """Reserve `serial` for this call: True if free or already ours."""
+    try:
+        r = get_redis()
+        return bool(r.set(_DEVICE_LEASE_PREFIX + serial, _now().isoformat(), nx=True, ex=_DEVICE_LEASE_SEC))
+    except Exception:  # noqa: BLE001 - never block a lab on Redis
+        return True
+
+
+def renew_lease(s) -> None:
+    """Keep a live session's claim on its device. Called while it polls."""
+    if s is None or not getattr(s, "device_leased", False) or not s.device_serial:
+        return
+    try:
+        get_redis().set(_DEVICE_LEASE_PREFIX + s.device_serial, _now().isoformat(), ex=_DEVICE_LEASE_SEC)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def device_holder(serial: str | None) -> str | None:
+    """The lease timestamp a device is claimed under, for admin display."""
+    if not serial:
+        return None
+    try:
+        return get_redis().get(_DEVICE_LEASE_PREFIX + serial)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _expire_if_stale(db: Session, s: LabSession | None) -> LabSession | None:
     if s is None:
         return None
@@ -127,11 +162,16 @@ def create(db: Session, user: User, task_id: str) -> LabSession:
         for a in actives:
             _teardown(a.id)
 
+    device = _available_device()
+    # The phone is a shared resource. Record whether this session actually owns
+    # it, so the app and the operator know when a device is busy elsewhere.
+    leased = bool(device) and _lease(device)
     s = LabSession(
         user_id=user.id,
         task_id=task_id,
         status="active",
-        device_serial=_available_device(),
+        device_serial=device,
+        device_leased=leased,
         expires_at=_now() + timedelta(minutes=instance_config.get_config(db).lab_session_ttl_min),
     )
     db.add(s)

@@ -73,6 +73,7 @@ def _view(sess, db: Session) -> LabSessionView:
         task_id=sess.task_id,
         status=sess.status,
         device_serial=sess.device_serial,
+        device_leased=sess.device_leased,
         expires_at=sess.expires_at,
         stream_url=stream,
     )
@@ -147,9 +148,14 @@ def session_status(
 ) -> dict:
     """Launch progress + whether the device agent and the terminal are reachable."""
     s = _require_session(db, user)
+    lab_session.renew_lease(s)
     agent = lab_bridge.agent_status()
+    view = _view(s, db).model_dump(mode="json")
+    # Somebody else holds this phone: another user's lab is on screen and their
+    # files sit in the same app sandbox. Say so instead of pretending otherwise.
+    view["device_shared"] = bool(s.device_serial) and not s.device_leased
     return {
-        "session": _view(s, db).model_dump(mode="json"),
+        "session": view,
         "agent": agent,
         "prep": lab_bridge.prep_status(s.id),
         "terminal": bool(workspace_container(s, db)) or not instance_config.effective_solo_mode(db),
@@ -593,7 +599,13 @@ def _resolve_command(sess, solo: bool, db: Session) -> tuple[list[str] | None, s
         )
         if not name:
             return None, None
-        bootstrap = f"cd /work && exec {_inner_command(serial)}"
+        # Same shell as solo: the learner's own task workspace as HOME, the lab
+        # rcfile for the prompt. Only where it lives differs (their own tmpfs).
+        workdir = lab_workspace.task_workdir(sess.user_id, sess.task_id)
+        w = shlex.quote(workdir)
+        bootstrap = (
+            f"mkdir -p {w} && cd {w} && export HOME={w} && exec {_inner_command(serial)}"
+        )
         env = ["-e", f"TASK={sess.task_id}"]
         if serial:
             env += ["-e", f"ANDROID_SERIAL={serial}"]
@@ -610,7 +622,7 @@ def _resolve_command(sess, solo: bool, db: Session) -> tuple[list[str] | None, s
         workdir = lab_workspace.task_workdir(sess.user_id, sess.task_id)
         # A clean shell: HOME is the task workspace, no banner, nothing spilled.
         w = shlex.quote(workdir)
-        bootstrap = f"mkdir -p {w} && cd {w} && export HOME={w} && exec bash --rcfile /etc/masdojo/bashrc -i"
+        bootstrap = f"mkdir -p {w} && cd {w} && export HOME={w} && exec {_inner_command(serial)}"
         env = ["-e", f"TASK={sess.task_id}"]
         if serial and lab_session.valid_serial(serial):
             env += ["-e", f"ANDROID_SERIAL={serial}"]

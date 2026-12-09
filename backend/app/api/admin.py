@@ -102,6 +102,7 @@ def list_lab_sessions(
             user_email=emails.get(s.user_id, "?"),
             task_id=s.task_id,
             device_serial=s.device_serial,
+            device_leased=s.device_leased,
             expires_at=s.expires_at,
         )
         for s in sessions

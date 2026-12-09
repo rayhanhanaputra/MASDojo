@@ -51,6 +51,7 @@ _COLUMN_PATCHES = (
     "VARCHAR(255) NOT NULL DEFAULT ''",
     "ALTER TABLE instance_config ADD COLUMN IF NOT EXISTS lab_emulator_adb_port "
     "INTEGER NOT NULL DEFAULT 5037",
+    "ALTER TABLE lab_sessions ADD COLUMN IF NOT EXISTS device_leased BOOLEAN NOT NULL DEFAULT FALSE",
     "ALTER TABLE instance_config ADD COLUMN IF NOT EXISTS lab_emulator_serial "
     "VARCHAR(64) NOT NULL DEFAULT 'emulator-5554'",
     "ALTER TABLE instance_config ADD COLUMN IF NOT EXISTS lab_emulator_boot_timeout_sec "

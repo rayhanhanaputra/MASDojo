@@ -14,6 +14,8 @@ class LabSessionView(BaseModel):
     task_id: str
     status: str
     device_serial: str | None = None
+    device_leased: bool = False
+    device_shared: bool = False
     expires_at: datetime
     # Visual device-screen URL (scrcpy-web / emulator WebRTC), or null for CLI
     # only. Set by the operator via LAB_STREAM_URL on a KVM runner.
