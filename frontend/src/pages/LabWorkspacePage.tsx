@@ -173,7 +173,11 @@ export function LabWorkspacePage() {
 
   const prep = status?.prep;
   const agent = status?.agent;
-  const ready = prep?.state === "ready";
+  const session = status?.session;
+  // No phone is free: the learner waits in line and gets one automatically when
+  // it frees. Nothing to stream, so the overlay explains instead of a blank.
+  const queued = session?.status === "waiting";
+  const ready = prep?.state === "ready" && !queued;
   const shown = submission ?? history[0] ?? null;
   const solved = mission?.solved || history.some((h) => h.status === "passed" && !h.ai_generated);
   // Previous / next lab in story order (tasks/curriculum.yaml).
@@ -182,7 +186,9 @@ export function LabWorkspacePage() {
   const titleOf = (id: string) => map?.nodes.find((n) => n.id === id)?.title ?? id;
   const prevId = at > 0 ? order[at - 1] : null;
   const nextId = at >= 0 && at < order.length - 1 ? order[at + 1] : null;
-  const health = !agent
+  const health = queued
+    ? { ok: false, text: `Queued${session?.queue_position ? ` ${session.queue_position}` : ""}` }
+    : !agent
     ? { ok: false, text: "Device offline" }
     : !ready
       ? { ok: false, text: prep?.state === "error" ? "Launch failed" : "Starting…" }
@@ -288,7 +294,12 @@ export function LabWorkspacePage() {
 
         <section className="relative h-[680px] min-h-0 border-b border-ink-500/60 bg-[radial-gradient(ellipse_at_top,rgba(57,255,139,0.06),transparent_60%)] px-5 py-5 lg:h-auto lg:border-b-0 lg:border-r">
           <DeviceScreen sessionId={sessionId} onAction={deviceAction} busy={busy} />
-          {!ready && <LaunchOverlay status={status} onRetry={() => api.labDevice("prepare")} />}
+          {!ready && (
+            <LaunchOverlay
+              status={status}
+              onRetry={() => api.labDevice("prepare")}
+            />
+          )}
         </section>
 
         <section className="flex h-[75vh] min-h-0 flex-col bg-ink-900 lg:h-auto">
@@ -424,7 +435,17 @@ function LaunchOverlay({ status, onRetry }: { status: LabStatus | null; onRetry:
     <div className="absolute inset-0 z-20 grid place-items-center bg-ink-950/95 p-5">
       <div className="w-full max-w-[260px]">
         <p className="mb-3 text-sm text-zinc-300">Starting the lab</p>
-        {!agent ? (
+        {status?.session?.status === "waiting" ? (
+          <div className="rounded-lg border border-signal-amber/40 bg-signal-amber/5 p-3 text-xs text-zinc-300">
+            <p className="font-medium text-signal-amber">Every device is in use</p>
+            <p className="mt-1 text-zinc-400">
+              {status.session.queue_position
+                ? `You are number ${status.session.queue_position} in line.`
+                : "You are in line."}{" "}
+              This lab starts by itself as soon as one frees up, and your place is kept while this page is open.
+            </p>
+          </div>
+        ) : !agent ? (
           <div className="rounded-lg border border-signal-amber/40 bg-signal-amber/5 p-3 text-xs text-zinc-300">
             <p className="font-medium text-signal-amber">The device agent is not running</p>
             <p className="mt-1 text-zinc-400">On the machine with the emulator:</p>

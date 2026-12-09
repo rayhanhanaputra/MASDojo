@@ -89,7 +89,7 @@ def start_session(
     if db.get(Task, body.task_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Task not found")
     sess = lab_session.create(db, user, body.task_id)
-    if body.prepare:
+    if body.prepare and sess.device_serial:
         _prepare(sess, db)
     view = _view(sess, db).model_dump(mode="json")
     view["device_shared"] = bool(sess.device_serial) and not sess.device_leased
@@ -156,8 +156,11 @@ def session_status(
     lab_session.renew_lease(s)
     agent = lab_bridge.agent_status()
     view = _view(s, db).model_dump(mode="json")
-    # Somebody else holds this phone: another user's lab is on screen and their
-    # files sit in the same app sandbox. Say so instead of pretending otherwise.
+    if s.status == "waiting":
+        view["queue_position"] = lab_session.queue_position(db, s.id)
+        view["devices_total"] = len(lab_session._advertised_devices())
+    # Sharing only happens when the pool is empty; say so rather than let the
+    # learner think the wrong screen is theirs.
     view["device_shared"] = bool(s.device_serial) and not s.device_leased
     return {
         "session": view,
@@ -497,8 +500,33 @@ def end_session(
     user: User = Depends(get_current_user),
 ) -> None:
     _ensure_enabled(db)
+    held = lab_session.get_active(db, user)
+    freed = held.device_serial if held else None
     if lab_session.end(db, user) and lab_bridge.agent_status() is not None:
         lab_bridge.send("release")
+        _hand_over(db, freed)
+
+
+def _on_claimed_sessions(sess) -> None:  # noqa: ANN001
+    """Prepare a session that just received a freed phone (from expiry).
+
+    The passing DB session is closed by then, so reopen one for the prep."""
+    from app.db.session import SessionLocal as _Session
+
+    with _Session() as db:
+        _prepare(sess, db)
+
+
+lab_session.register_claim_hook(_on_claimed_sessions)
+
+
+def _hand_over(db: Session, serial: str | None) -> None:
+    """Pass a freed phone to whoever is first in line, and prepare it for them."""
+    if not serial:
+        return
+    nxt = lab_session.claim_next(db, serial)
+    if nxt is not None:
+        _prepare(nxt, db)
 
 
 # ── WebSocket terminal bridge ───────────────────────────────────────────────

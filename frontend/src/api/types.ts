@@ -24,6 +24,10 @@ export interface LabSessionAdminView {
   user_email: string;
   task_id: string;
   device_serial: string | null;
+  device_leased?: boolean;
+  device_shared?: boolean;
+  queue_position?: number | null;
+  devices_total?: number | null;
   expires_at: string;
 }
 
@@ -304,6 +308,11 @@ export interface LabSession {
   task_id: string;
   status: string;
   device_serial: string | null;
+  device_leased?: boolean;
+  device_shared?: boolean;
+  /** 1-based place in line while no device is free. */
+  queue_position?: number | null;
+  devices_total?: number | null;
   expires_at: string;
   stream_url: string | null;
 }

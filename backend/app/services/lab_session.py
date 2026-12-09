@@ -18,6 +18,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.lab_session import LabSession
+
+_ON_CLAIM: list = []  # callbacks registered by the API layer (avoids a cycle)
 from app.models.user import User
 from app.services import device_pool, docker_lab, instance_config
 from app.services.queue import get_redis
@@ -98,6 +100,11 @@ def _taken_devices(db: Session, keep_user: int) -> set[str]:
     return taken
 
 
+def device_counts(db: Session, keep_user: int) -> dict[str, int]:
+    """Live sessions per device, for the scheduler and the operator view."""
+    return _load(db, keep_user)
+
+
 def _available_device(taken: set[str] | None = None) -> str | None:
     """A free device to bind a new session to, or None when every one is taken.
 
@@ -119,10 +126,16 @@ _DEVICE_LEASE_PREFIX = "masdojo:lab:devlease:"
 
 
 def _lease(serial: str) -> bool:
-    """Reserve `serial` for this call: True if free or already ours."""
+    """Take `serial` for this session. The DB is what decides whether it is
+    free; the lease only marks ownership, so a phone handed on to the next
+    learner is never blocked by the previous holder's unexpired lease."""
+    return _set_lease(serial)
+
+
+def _set_lease(serial: str) -> bool:
     try:
-        r = get_redis()
-        return bool(r.set(_DEVICE_LEASE_PREFIX + serial, _now().isoformat(), nx=True, ex=_DEVICE_LEASE_SEC))
+        get_redis().set(_DEVICE_LEASE_PREFIX + serial, _now().isoformat(), ex=_DEVICE_LEASE_SEC)
+        return True
     except Exception:  # noqa: BLE001 - never block a lab on Redis
         return True
 
@@ -158,23 +171,37 @@ def _expire_if_stale(db: Session, s: LabSession | None) -> LabSession | None:
         s.ended_at = _now()
         db.commit()
         _teardown(s.id)
+        if s.device_serial:
+            nxt = claim_next(db, s.device_serial)
+            if nxt is not None:
+                _on_claim(nxt)
         return None
     return s
 
 
 def get_active(db: Session, user: User) -> LabSession | None:
+    """The caller's live session: the active one, else the one waiting in line."""
     s = db.scalar(
         select(LabSession)
-        .where(LabSession.user_id == user.id, LabSession.status == "active")
-        .order_by(LabSession.id.desc())
+        .where(
+            LabSession.user_id == user.id,
+            LabSession.status.in_(("active", "waiting")),
+        )
+        .order_by(LabSession.status.desc(), LabSession.id.desc())  # "waiting" > "active"
     )
+    if s is not None and s.status == "waiting":
+        # A queued learner has no device yet, so they must not lose their place
+        # to the session TTL; a poll pushes the clock forward.
+        if s.expires_at.replace(tzinfo=timezone.utc) - _now() < timedelta(minutes=2):
+            s.expires_at = _now() + timedelta(minutes=30)
+            db.commit()
     return _expire_if_stale(db, s)
 
 
 def get_for_terminal(db: Session, session_id: int, user: User) -> LabSession | None:
     """Fetch a session by id, but only if it belongs to the user and is live."""
     s = db.get(LabSession, session_id)
-    if s is None or s.user_id != user.id or s.status != "active":
+    if s is None or s.user_id != user.id or s.status not in ("active", "waiting"):
         return None
     return _expire_if_stale(db, s)
 
@@ -203,21 +230,16 @@ def create(db: Session, user: User, task_id: str) -> LabSession:
         for a in actives:
             _teardown(a.id)
 
-    # A free phone, or - when every one is busy - an existing one, shared and
-    # flagged as such. The lease guards the race between two simultaneous starts.
+    # A phone is exclusive: a session either owns one or waits in line. Sharing
+    # a phone means two learners on one screen, each overwriting the other's
+    # data, which is worse than a short wait.
     taken = _taken_devices(db, user.id)
     device = _available_device(taken)
     leased = bool(device) and _lease(device)
-    if device is None and taken:
-        # Every phone is busy: share the least-loaded one, flagged, instead of
-        # refusing to work. Spreading beats piling every extra session on the
-        # same phone (which also makes the operator view useless).
-        counts = _load(db, user.id)
-        device, leased = min(sorted(taken), key=lambda d: counts.get(d, 0)), False
     s = LabSession(
         user_id=user.id,
         task_id=task_id,
-        status="active",
+        status="active" if device else "waiting",
         device_serial=device,
         device_leased=leased,
         expires_at=_now() + timedelta(minutes=instance_config.get_config(db).lab_session_ttl_min),
@@ -274,6 +296,54 @@ def reap_orphans(db: Session) -> None:
     active = {s.id for s in db.scalars(select(LabSession).where(LabSession.status == "active"))}
     docker_lab.reap_orphans(active)
     device_pool.reap_orphans(active)
+
+
+def _on_claim(session: LabSession) -> None:
+    for fn in _ON_CLAIM:
+        try:
+            fn(session)
+        except Exception as exc:  # noqa: BLE001 - never break expiry on a hook
+            logger.warning("claim hook failed: {}", exc)
+
+
+def register_claim_hook(fn) -> None:  # noqa: ANN001
+    _ON_CLAIM.append(fn)
+
+
+def claim_next(db: Session, serial: str) -> LabSession | None:
+    """Hand a just-freed phone to whoever has waited longest.
+
+    Called when a session ends. The waiting session is promoted to active on
+    that phone and the caller prepares it."""
+    s = db.scalar(
+        select(LabSession)
+        .where(LabSession.status == "waiting", LabSession.device_serial.is_(None))
+        .order_by(LabSession.id)
+        .limit(1)
+    )
+    if s is None:
+        return None
+    _set_lease(serial)
+    s.status = "active"
+    s.device_serial = serial
+    s.device_leased = True
+    s.expires_at = _now() + timedelta(minutes=instance_config.get_config(db).lab_session_ttl_min)
+    db.commit()
+    db.refresh(s)
+    logger.info("lab session {} claimed the freed device {} for user {}", s.id, serial, s.user_id)
+    return s
+
+
+def queue_position(db: Session, session_id: int) -> int:
+    """1-based place in line, among waiting sessions."""
+    ids = list(
+        db.scalars(
+            select(LabSession.id)
+            .where(LabSession.status == "waiting", LabSession.device_serial.is_(None))
+            .order_by(LabSession.id)
+        )
+    )
+    return ids.index(session_id) + 1 if session_id in ids else 0
 
 
 def end(db: Session, user: User) -> bool:
