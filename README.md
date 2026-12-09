@@ -151,9 +151,10 @@ grading loop without an emulator, run the runner in dry run mode, which grades
 emulator path on a KVM box, see [`docs/deploy-kvm.md`](docs/deploy-kvm.md).
 
 To enable the AI mentor, open Settings, then AI Key, and save an Anthropic or
-OpenAI key. For a custom endpoint (a proxy or an OpenAI compatible gateway), set
-`OPENAI_BASE_URL` and `OPENAI_MODEL` (or the `ANTHROPIC_*` equivalents) in `.env`.
-See [`.env.example`](.env.example) for every option.
+OpenAI key. A custom endpoint (a proxy or an OpenAI compatible gateway) and model
+go in the same form. An admin can also set one shared fallback key, endpoint and
+model for everyone in Admin, under AI mentor fallback. See
+[`.env.example`](.env.example) for the other install options.
 
 ## Architecture
 
