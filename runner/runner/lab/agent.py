@@ -597,18 +597,18 @@ class LabAgent:
         package, activity, extras = active["package"], active.get("activity"), active.get("extras") or {}
         if activity:
             args = "".join(f" --es {shlex.quote(str(k))} {shlex.quote(str(v))}" for k, v in extras.items())
-            d.dev.sh(f"am start -W -n {shlex.quote(package + '/' + activity)}{args}", timeout=60)
+            dev.sh(f"am start -W -n {shlex.quote(package + '/' + activity)}{args}", timeout=60)
         else:
             # `monkey` silently injects nothing on some images; resolve the
             # launcher activity and start it explicitly instead.
-            out = d.dev.sh(
+            out = dev.sh(
                 f"cmd package resolve-activity --brief -c android.intent.category.LAUNCHER {shlex.quote(package)}",
                 timeout=30,
             )
             comp = out.strip().splitlines()[-1].strip() if out.strip() else ""
             if "/" not in comp:
                 raise RuntimeError(f"{package} has no launcher activity")
-            d.dev.sh(f"am start -W -n {shlex.quote(comp)}", timeout=60)
+            dev.sh(f"am start -W -n {shlex.quote(comp)}", timeout=60)
 
     def _register_sinks(self, device: dict) -> None:
         """Responses for the scenario's stand-in hosts (*.example, ...)."""
@@ -626,6 +626,8 @@ class LabAgent:
             return
         self._register_sinks(device)
 
+        dev = d.dev
+
         def go() -> None:
             time.sleep(delay)
             lines = []
@@ -633,7 +635,7 @@ class LabAgent:
                 raw = proxy_form(t["raw"] if isinstance(t, dict) else str(t), scripted=True)
                 with tempfile.NamedTemporaryFile("w", delete=False, newline="") as tmp:
                     tmp.write(raw)
-                d.dev.run("push", tmp.name, f"/data/local/tmp/.masdojo_req{i}", timeout=30)
+                dev.run("push", tmp.name, f"/data/local/tmp/.masdojo_req{i}", timeout=30)
                 os.unlink(tmp.name)
                 # Keep stdin open: toybox nc half-closes on EOF and the proxy
                 # drops a request whose client went away before the response.
